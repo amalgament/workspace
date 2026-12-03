@@ -1,0 +1,98 @@
+[
+  { "portalId": 9990001, "uiDomain": "app.hubspot.com" },
+  {
+    "results": [
+      { "id": "501", "email": "owner.one@example.com", "firstName": "Olive", "lastName": "Owner", "userId": 7001 },
+      { "id": "502", "email": "outside.rep@example.org", "firstName": "Remy", "lastName": "Rep", "userId": 7002 }
+    ]
+  },
+  {
+    "results": [
+      {
+        "id": "default",
+        "label": "Sales Pipeline",
+        "displayOrder": 0,
+        "stages": [
+          { "id": "closedwon", "label": "Closed Won", "displayOrder": 2, "metadata": { "isClosed": "true", "probability": "1.0" } },
+          { "id": "appointmentscheduled", "label": "Appointment Scheduled", "displayOrder": 0, "metadata": { "isClosed": "false", "probability": "0.2" } },
+          { "id": "contractsent", "label": "Contract Sent", "displayOrder": 1, "metadata": { "isClosed": "false", "probability": "0.8" } }
+        ]
+      }
+    ]
+  },
+  {
+    "results": [
+      { "name": "name", "label": "Company name", "type": "string", "hubspotDefined": true },
+      { "name": "tier", "label": "Customer tier", "type": "enumeration", "hubspotDefined": false },
+      { "name": "hidden_score", "label": "Hidden score", "type": "number", "hubspotDefined": false, "hidden": true }
+    ]
+  },
+  {
+    "results": [
+      {
+        "id": "101",
+        "properties": { "name": "Acme Anvils", "domain": "acme-anvils.example", "hubspot_owner_id": "501", "tier": "Gold" },
+        "createdAt": "2026-01-02T03:04:05Z",
+        "updatedAt": "2026-02-02T03:04:05Z",
+        "archived": false
+      }
+    ],
+    "paging": { "next": { "after": "101", "link": "https://api.hubapi.com/crm/v3/objects/companies?after=101" } }
+  },
+  {
+    "results": [
+      {
+        "id": "102",
+        "properties": { "name": "Globex Example", "domain": null, "website": "https://www.globex.example/about", "hubspot_owner_id": null, "tier": "" },
+        "archived": false
+      },
+      { "id": "bad/id", "properties": { "name": "Broken" } }
+    ]
+  },
+  {
+    "results": [
+      { "name": "email", "label": "Email", "hubspotDefined": true },
+      { "name": "favorite_anvil", "label": "Favorite anvil", "hubspotDefined": false }
+    ]
+  },
+  {
+    "results": [
+      {
+        "id": "201",
+        "properties": { "firstname": "Wile", "lastname": "Coyote", "email": "wile@acme-anvils.example", "hubspot_owner_id": "502", "favorite_anvil": "Heavy" },
+        "associations": { "companies": { "results": [ { "id": "101", "type": "contact_to_company" } ] } }
+      },
+      {
+        "id": "202",
+        "properties": { "firstname": "Hank", "lastname": null, "email": "hank@globex.example" }
+      }
+    ]
+  },
+  {
+    "results": [
+      { "name": "dealname", "label": "Deal name", "hubspotDefined": true },
+      { "name": "renewal_quarter", "label": "Renewal quarter", "hubspotDefined": false }
+    ]
+  },
+  {
+    "results": [
+      {
+        "id": "301",
+        "properties": {
+          "dealname": "Acme anvil restock",
+          "amount": "12500.50",
+          "pipeline": "default",
+          "dealstage": "contractsent",
+          "closedate": "2026-03-31T00:00:00Z",
+          "deal_currency_code": "USD",
+          "hubspot_owner_id": "501",
+          "renewal_quarter": "Q2"
+        },
+        "associations": {
+          "companies": { "results": [ { "id": "101", "type": "deal_to_company" } ] },
+          "contacts": { "results": [ { "id": "201", "type": "deal_to_contact" } ] }
+        }
+      }
+    ]
+  }
+]

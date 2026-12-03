@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.run_id FROM ai_platform_attempt_funding h\n               WHERE h.settled_at IS NULL\n                 AND NOT EXISTS (\n                   SELECT 1 FROM ai_platform_run_completion c WHERE c.run_id = h.run_id\n                 )\n                 AND NOT EXISTS (\n                   SELECT 1 FROM ai_platform_run_lease l\n                   WHERE l.run_id = h.run_id AND l.renewed_at > now() - interval '30 minutes'\n                 )\n               GROUP BY h.run_id\n               HAVING max(h.created_at) < now() - interval '1 hour'\n               ORDER BY h.run_id LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2e841393968da5e67dd44ec2f93010f04b53ea31e386a36f1c06713d12c793ea"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE research_run SET closed_at = COALESCE(closed_at, now()) WHERE run_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05d366bb4464caf76fdb562b7334dd41ee80774eba72a1f16ab20f6989df349b"
+}

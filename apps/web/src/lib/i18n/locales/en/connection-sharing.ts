@@ -1,0 +1,51 @@
+export default {
+  sectionTitle: 'Team access',
+  shareWithTeam: 'Share with your team',
+  shareWithTeamHint:
+    'Your teammates’ AI can use this connection. Calls run on your account and count toward the team’s usage.',
+  canView: 'Can view',
+  canMakeChanges: 'Can make changes',
+  noAccess: 'No access',
+  accessFor: 'Access for {{name}}',
+  teamAccess: 'Access for everyone on your team',
+  choosePeople: 'Or choose people',
+  whoHasAccess: 'Who has access',
+  everyoneOnTeam: 'Everyone on your team',
+  revoke: 'Revoke',
+  revokeFor: 'Revoke access for {{name}}',
+  notShared: 'Not shared with anyone.',
+  usedBy: 'Used by',
+  noUses: 'No one else has used it yet.',
+  outcomePending: 'Not finished',
+  outcomeOk: 'Done',
+  outcomeError: 'Failed',
+  outcomeRefused: 'Refused',
+  noTeam: 'Join a team to share this connection.',
+  noTeammates: 'No one else is on your team yet.',
+  updateFailed: 'Access could not be updated. Try again.',
+  loadFailed: 'Team access could not be loaded.',
+  sharedWithYou: 'Shared with you',
+  sharedBy: 'Shared by {{name}}',
+  sharedHint:
+    'Your AI can use this connection on {{name}}’s account. Only they can change or remove it.',
+  share: 'Team access',
+  serverShareHint:
+    'Your teammates’ AI can use this server’s tools without adding it. Calls run with your sign-in to the server.',
+  serverViewOnlyNote:
+    'View only relies on what this server says about each tool. A tool the server does not mark as read-only is treated as a change.',
+  serverPresentNote:
+    'A shared server works only while your teammate is present. It does not run in their routines or background runs; your own routines still use it.',
+  serverNoTeam: 'Join a team to share this server.',
+  serverSharedHint:
+    'Your AI can use this server’s tools with {{name}}’s sign-in, while you are present. Only they can change or remove it.',
+  hide: 'Hide',
+  show: 'Show',
+  hideFor: 'Hide {{name}} from your tools',
+  showFor: 'Show {{name}} in your tools',
+  hidden: 'Hidden',
+  hideFailed: 'That could not be changed. Try again.',
+  routineDrafts: 'Let team routines create drafts in your {{app}}?',
+  routineDraftsHint:
+    'Routines your teammates set up can put drafts in your {{app}} for you to review. They can’t send. You can turn this off any time.',
+  routineDraftsLabel: 'Team routines can create drafts',
+};

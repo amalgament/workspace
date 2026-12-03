@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE database_webhook_rows_daily SET rows = GREATEST(rows - $3, 0)\n             WHERE database_id = $1 AND day = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2ad5281b99314493c284d492eca9776e336d49dc630d914b2dba233daa0ed1f"
+}

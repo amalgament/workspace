@@ -1,0 +1,45 @@
+import { handleAiUsageLimitError } from '@app/features/paywall/ai-usage-limit-handling';
+import { Telemetry } from '@macro-inc/observability';
+import { transcribeAudio } from '@queries/dictation/transcribe';
+import type { LexicalEditor } from 'lexical';
+import { $getRoot } from 'lexical';
+import { isDictationAvailable } from './availability';
+import { AudioRecorder, audioRecorder } from './browser/audio-recorder';
+import { createRecordedDictation } from './primitives/create-recorded-dictation';
+
+/** Append plain speech without reparsing or replacing the existing rich draft. */
+export function createComposerDictation(editor: () => LexicalEditor) {
+  const language = navigator.language || 'en-US';
+  return createRecordedDictation({
+    // Off means the recorder is never created: no microphone prompt, no audio
+    // in memory, and no transcription request.
+    supported: isDictationAvailable() && AudioRecorder.isSupported(),
+    startTrace: () => Telemetry.span('dictation.session'),
+    createRecorder: (callbacks) => audioRecorder.createSession(callbacks),
+    transcribe: async (audio, signal, trace) => {
+      try {
+        return await transcribeAudio(audio, language, signal, trace);
+      } catch (error) {
+        // Out of credits shows the same dialog as chat, with Buy credits.
+        handleAiUsageLimitError(error);
+        throw error;
+      }
+    },
+    onConfirm: (text: string) => {
+      editor().update(
+        () => {
+          const root = $getRoot();
+          const existing = root.getTextContent();
+          root
+            .selectEnd()
+            .insertText(
+              `${existing && !/\s$/.test(existing) ? ' ' : ''}${text}`
+            );
+        },
+        { discrete: true }
+      );
+      editor().focus();
+    },
+    onCancel: () => editor().focus(),
+  });
+}

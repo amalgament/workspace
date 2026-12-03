@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_post\n            SET content = $3, deliveries = $4, scheduled_at = $5, time_zone = $6,\n                status = $7, approval = $8, approval_id = $9, error = $10,\n                revision = $11, updated_at = $12\n            WHERE id = $1 AND revision = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Jsonb",
+        "Jsonb",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "16a89f1041614a6b844cd7090ee056ee9b8bba943e37fb359ed079e54d49a119"
+}

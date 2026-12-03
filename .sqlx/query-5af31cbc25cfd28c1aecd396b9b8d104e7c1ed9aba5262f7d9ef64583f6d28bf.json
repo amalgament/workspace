@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO amalgament_staff_cost_day AS d (platform_user_id, day, alerted)\n            VALUES ($1, $2, TRUE)\n            ON CONFLICT (platform_user_id, day) DO UPDATE SET alerted = TRUE\n                WHERE NOT d.alerted\n            RETURNING alerted\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "alerted",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5af31cbc25cfd28c1aecd396b9b8d104e7c1ed9aba5262f7d9ef64583f6d28bf"
+}

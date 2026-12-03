@@ -1,0 +1,61 @@
+[package]
+edition = "2024"
+name = "site_capture"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# CaptureSite, ReadSiteCapture, ComparePage and ImportSite.
+ai_tools = ["dep:ai_toolset", "dep:anyhow", "dep:schemars"]
+# The Cloudflare Browser Run (Quick Actions REST) adapter.
+browser_run = ["dep:macro_env_var", "dep:reqwest"]
+# The public-only fetcher for robots.txt, stylesheets and assets.
+fetch = ["dep:public_http", "dep:reqwest"]
+# Captures, browser use and ownership checks in MacroDB.
+postgres = ["dep:sqlx"]
+# Recorded pages instead of a browser: tests, CI and the bench.
+fixtures = []
+# The rebuild benchmark (`site_capture_bench`).
+bench = ["fixtures", "browser_run", "fetch", "dep:clap", "tokio/fs", "tokio/macros", "tokio/rt-multi-thread"]
+
+[[bin]]
+name = "site_capture_bench"
+path = "src/bin/site_capture_bench.rs"
+required-features = ["bench"]
+
+[dependencies]
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, optional = true }
+futures = { workspace = true }
+generic_email_domains = { path = "../generic_email_domains" }
+image = { workspace = true }
+lazy-regex = { workspace = true }
+macro_env_var = { path = "../macro_env_var", optional = true }
+macro_user_id = { path = "../macro_user_id" }
+nom = { workspace = true }
+psl = { workspace = true }
+public_http = { path = "../public_http", optional = true }
+reqwest = { workspace = true, optional = true }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+scraper = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, optional = true, features = ["json"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+macro_db_migrator = { path = "../macro_db_migrator" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "test-util"] }
+tracing-subscriber = { workspace = true }
+wiremock = { workspace = true }

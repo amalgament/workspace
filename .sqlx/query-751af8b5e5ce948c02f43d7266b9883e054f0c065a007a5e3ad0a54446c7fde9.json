@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_domains SET custom_hostname_id = $2 WHERE hostname = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "751af8b5e5ce948c02f43d7266b9883e054f0c065a007a5e3ad0a54446c7fde9"
+}

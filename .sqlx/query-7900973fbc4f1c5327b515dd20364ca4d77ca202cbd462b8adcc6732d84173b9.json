@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE crm_review_items SET candidates = $4\n             WHERE team_id = $1 AND status = 'open'\n               AND dedupe_key = encode(sha256(convert_to($2 || chr(31) || $3, 'UTF8')), 'hex')\n             RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7900973fbc4f1c5327b515dd20364ca4d77ca202cbd462b8adcc6732d84173b9"
+}

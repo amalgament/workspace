@@ -1,0 +1,32 @@
+id: rust-connector-toolsets-are-metered
+language: rust
+severity: error
+message: A connector toolset outside imports must be metered — wrap it in the harness's MeteredConnectors (cognition/api/metered_connectors.rs), or reach connected apps through the egress proxy.
+note: |-
+  Calls to Pipedream or Composio tools cost us per call and are charged to
+  the workspace as outside actions (owner decision 2026-11-10). The only
+  callers of mcp_select's `user_toolset` and `connector_toolset` are chat's
+  tool selection (wrapped in MeteredConnectors) and the two imports, which
+  are free. A new caller is either metered the same way or, if it is an
+  import, added to this rule's ignores with a reason.
+files:
+  - crates/**/src/**
+  - services/**/src/**
+ignores:
+  - crates/mcp_select/**
+  - services/agent_harness_service/src/cognition/api/tool_selection.rs
+  # Imports are free however they happen (owner decision 2026-11-10).
+  - crates/import/src/domain/service.rs
+  - crates/import/src/outbound/mcp_slack_source.rs
+  - '**/test.rs'
+  - '**/tests.rs'
+  - '**/test/**'
+  - '**/tests/**'
+rule:
+  kind: call_expression
+  has:
+    field: function
+    kind: field_expression
+    has:
+      field: field
+      regex: ^(user_toolset|connector_toolset)$

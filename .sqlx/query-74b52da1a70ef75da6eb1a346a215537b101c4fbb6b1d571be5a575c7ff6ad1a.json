@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id,\n            (l.macro_id = $1) AS \"owned!\",\n            (l.disconnect_requested_at IS NOT NULL OR l.deleting_at IS NOT NULL) AS \"disconnecting!\"\n        FROM email_links l\n        WHERE l.provider::text = $2 AND (lower(l.email_address) = lower($3)\n            OR ($4::text IS NOT NULL AND l.provider_mailbox_id = $4))\n        ORDER BY (l.macro_id = $1) DESC, l.id\n        LIMIT 1 FOR UPDATE OF l",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owned!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "disconnecting!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "74b52da1a70ef75da6eb1a346a215537b101c4fbb6b1d571be5a575c7ff6ad1a"
+}

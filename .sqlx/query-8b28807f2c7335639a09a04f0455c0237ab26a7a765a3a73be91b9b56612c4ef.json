@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_runs SET input = NULL, result = NULL, error = NULL, logs = NULL\n             WHERE created_at < $1\n               AND (input IS NOT NULL OR result IS NOT NULL OR error IS NOT NULL OR logs IS NOT NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b28807f2c7335639a09a04f0455c0237ab26a7a765a3a73be91b9b56612c4ef"
+}

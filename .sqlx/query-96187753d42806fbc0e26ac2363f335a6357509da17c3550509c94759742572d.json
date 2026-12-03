@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO ai_skipped_work (user_id, feature, day, count)\n            VALUES ($1, $2, CURRENT_DATE, 1)\n            ON CONFLICT (user_id, feature, day)\n            DO UPDATE SET count = ai_skipped_work.count + 1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "96187753d42806fbc0e26ac2363f335a6357509da17c3550509c94759742572d"
+}

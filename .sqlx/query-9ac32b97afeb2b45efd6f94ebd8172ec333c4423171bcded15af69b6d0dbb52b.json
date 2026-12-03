@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (last_manual_at IS NOT NULL\n                AND last_manual_at > now() - make_interval(secs => $2)) AS \"throttled!\",\n            (COALESCE(interval_seconds, $3) >= $4\n                AND manual_refresh_day IS NOT DISTINCT FROM (now() AT TIME ZONE 'utc')::date\n                AND manual_refreshes >= $5) AS \"daily_limit!\"\n        FROM email_link_sync_policy WHERE link_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "throttled!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "daily_limit!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Int4",
+        "Int4",
+        "Int2"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "9ac32b97afeb2b45efd6f94ebd8172ec333c4423171bcded15af69b6d0dbb52b"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE crm_pipeline_entities SET record_type = 'contact', updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1238821fd88a9cbf6c436f813fdfa9849016acf58c2a9ca469ce2f3d401acc39"
+}

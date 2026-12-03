@@ -1,0 +1,132 @@
+{
+  "source": "GET https://ai-gateway.vercel.sh/v1/models/<id>/endpoints",
+  "fetched": "2026-11-25",
+  "note": "Providers with has_zdr true that Vercel AI Gateway served each picker model from on the fetch date. Re-record when a migration pins a new provider. google/gemini-3.8-flash fetched 2026-11-28.",
+  "zdrProviders": {
+    "anthropic/claude-haiku-4.5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-haiku-5.5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-4.5": [
+      "anthropic",
+      "bedrock",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-4.6": [
+      "anthropic",
+      "bedrock",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-4.7": [
+      "anthropic",
+      "bedrock",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-4.8": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-5.5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-opus-5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-sonnet-4.5": [
+      "bedrock",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-sonnet-4.6": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-sonnet-5.5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "anthropic/claude-sonnet-5": [
+      "anthropic",
+      "bedrock",
+      "claudeaws",
+      "vertexAnthropic"
+    ],
+    "deepseek/deepseek-v4-pro-0813": [
+      "alibaba",
+      "baseten",
+      "digitalocean",
+      "parasail"
+    ],
+    "deepseek/deepseek-v4.1-flash-1017": [
+      "alibaba",
+      "baseten",
+      "digitalocean",
+      "fireworks",
+      "mistral",
+      "morph",
+      "nebius",
+      "parasail",
+      "particle",
+      "relace",
+      "runware",
+      "togetherai",
+      "wafer"
+    ],
+    "google/gemini-3.8-flash": [
+      "vertex"
+    ],
+    "minimax/minimax-m3": [
+      "fireworks",
+      "nebius"
+    ],
+    "mistral/mistral-large-4": [
+      "mistral"
+    ],
+    "openai/gpt-6-luna": [
+      "azure",
+      "openai"
+    ],
+    "openai/gpt-6.1-terra": [
+      "azure",
+      "openai"
+    ],
+    "openai/gpt-6.2-sol": [
+      "azure",
+      "openai"
+    ],
+    "zai/glm-5.3": [
+      "alibaba",
+      "baseten",
+      "bedrock",
+      "digitalocean",
+      "fireworks",
+      "mistral",
+      "modal",
+      "morph",
+      "parasail",
+      "relace",
+      "runware",
+      "togetherai",
+      "wafer"
+    ]
+  }
+}

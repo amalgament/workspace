@@ -1,0 +1,1567 @@
+//! The service's composition root: reads config and wires every adapter and
+//! domain service into the HTTP server.
+
+use crate::cognition::{
+    api::{self, context::ApiContext},
+    config::{Config, Environment},
+    service::{
+        self,
+        integration_analytics::{IntegrationAnalytics, IntegrationChange, IntegrationEvent},
+    },
+};
+use ai_tools::{NoOpCallRtcClient, NoOpConnectionService, NoOpNotificationIngress};
+use anyhow::Context;
+use bots::outbound::pg_bots_repo::PgBotsRepo;
+use call::domain::service::{CallRecordQueryServiceImpl, CallServiceImpl};
+use call::inbound::toolset::CallToolContext;
+use call::outbound::pg_call_repo::PgCallRepo;
+use call::outbound::s3_recording_storage::S3RecordingStorage;
+use channels::{
+    domain::list_service::ChannelListServiceImpl, outbound::pg_channels_repo::PgChannelsRepo,
+};
+use document_storage_service_client::DocumentStorageServiceClient;
+use documents::{
+    domain::{models::CloudFrontConfig, service::DocumentServiceImpl},
+    inbound::toolset::DocumentToolContext,
+    outbound::{pg_document_repo::PgDocumentRepo, s3_upload_url::S3UploadUrlAdapter},
+};
+use email::domain::ports::ReadonlyEmailPreviewAdapter;
+use email::domain::service::EmailServiceImpl;
+use email::outbound::EmailPgRepo;
+use email_service_client::{EmailServiceClient, EmailServiceClientExternal};
+use entity_access::{domain::service::EntityAccessServiceImpl, outbound::PgAccessRepository};
+use entity_registry::OwnerGrantPolicy;
+use entity_registry_db_utils::OwnedEntityRegistrar;
+use foreign_entity::{
+    domain::service::ForeignEntityServiceImpl,
+    outbound::pg_foreign_entity_repo::PgForeignEntityRepo,
+};
+use frecency::domain::services::FrecencyQueryServiceImpl;
+use frecency::outbound::postgres::FrecencyPgStorage;
+use github_pull_requests::{
+    domain::service::GithubPullRequestServiceImpl,
+    outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
+};
+use macro_auth::middleware::decode_jwt::JwtValidationArgs;
+use macro_authorization::{
+    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
+    MacroAuthorizationState, PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
+};
+use macro_service_urls::{
+    AppServiceUrl, AuthServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl,
+    DocumentStorageServiceUrl, EmailServiceUrl, LexicalServiceUrl, StaticFileServiceUrl,
+    SyncServiceUrl,
+};
+use notification::domain::service::{NotificationReaderService, SqsNotificationIngress};
+use notification::outbound::queue::SqsQueue;
+use notification::outbound::repository::DbNotificationRepository;
+use notification::outbound::websocket::ConnectionGatewayClient;
+use readonly_pool::ReadOnlyPool;
+use search_service_client::SearchServiceClient;
+
+use std::sync::Arc;
+use stream::outbound::redis_pg::RedisPostgresStreamRepo;
+use sync_service_client::SyncServiceClient;
+use tokio_util::task::TaskTracker;
+
+/// The cognition routes and workers owned by the harness process.
+pub struct CognitionRuntime {
+    /// Routes mounted on the harness's public listener.
+    pub router: axum::Router,
+    workers: Vec<tokio_util::task::AbortOnDropHandle<()>>,
+    cancellation: tokio_util::sync::CancellationToken,
+}
+
+impl CognitionRuntime {
+    /// Stop intake before the shared HTTP listener and sessions drain.
+    pub fn stop(&self) {
+        self.cancellation.cancel();
+        for worker in &self.workers {
+            worker.abort();
+        }
+    }
+    /// Stop workers before the harness drains pending event publishes.
+    pub async fn shutdown(self) {
+        self.stop();
+        for worker in self.workers {
+            worker.abort();
+            let _ = worker.await;
+        }
+    }
+}
+
+/// Compose chat, completions, integrations, and workers in the harness process.
+///
+/// `import_jobs` are the harness's import jobs: this runtime's Notion imports
+/// and the stalled-import sweeper run on them, and the harness hands them
+/// over on shutdown. `mcp_http` is the harness's guarded client for users'
+/// own MCP servers.
+pub async fn build(
+    config: Config,
+    db: sqlx::PgPool,
+    event_broker_tracker: TaskTracker,
+    import_jobs: ai_tools::ImportJobs,
+    outside_actions: Option<Arc<dyn agent_egress::domain::ports::OutsideActions>>,
+    worker_runs: Option<Arc<dyn workspace_workers::inbound::toolset::WorkerRuns>>,
+    code_projects: Option<Arc<code_projects::domain::service::CodeProjectService>>,
+    mcp_http: mcp_client::outbound::guarded_http::McpHttp,
+    server_analytics: crate::server_analytics::ServerAnalytics,
+) -> anyhow::Result<CognitionRuntime> {
+    let public_url = macro_service_urls::CognitionPublicUrl::new()?;
+    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let secretsmanager_client = secretsmanager_client::SecretsManager::new(
+        aws_sdk_secretsmanager::Client::new(&aws_config),
+    );
+    let config = config
+        .resolve_remote_secrets(Environment::new_or_prod(), &secretsmanager_client)
+        .await
+        .context("failed to resolve cognition secrets")?;
+    let non_user_owners = config.non_user_owners()?;
+    let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
+    let queue_aws_client = aws_sdk_sqs::Client::new(&aws_config);
+
+    let document_text_extractor_queue = macro_queues::DocumentTextExtractorQueue::new();
+    let chat_delete_queue = macro_queues::ChatDeleteQueue::new();
+    let email_scheduled_queue = macro_queues::EmailScheduledQueue::new();
+    let gmail_ops_queue = macro_queues::GmailOpsQueue::new();
+    let notification_queue = macro_queues::NotificationIngressQueue::new();
+    let sqs_client = sqs_client::SQS::new(queue_aws_client)
+        .document_text_extractor_queue(&document_text_extractor_queue)
+        .chat_delete_queue(&chat_delete_queue)
+        .email_scheduled_queue(&email_scheduled_queue)
+        .gmail_ops_queue(&gmail_ops_queue);
+
+    let internal_api_key = config.internal_api_key.to_string();
+
+    let document_storage_client = DocumentStorageServiceClient::new(
+        config
+            .document_storage_service_auth_key
+            .as_ref()
+            .to_string(),
+        DocumentStorageServiceUrl::new()?.to_string(),
+    );
+
+    tracing::info!("initialized dss client");
+
+    let sync_service_client = SyncServiceClient::new(
+        config.sync_service_auth_key.as_ref().to_string(),
+        SyncServiceUrl::new()?.to_string(),
+    );
+    tracing::info!("initialized sync service client");
+
+    let search_service_client = SearchServiceClient::new(
+        config
+            .document_storage_service_auth_key
+            .as_ref()
+            .to_string(),
+        DocumentStorageServiceUrl::new()?.to_string(),
+    );
+    tracing::info!("initialized search service client");
+
+    let jwt_args =
+        JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
+            .await
+            .context("failed to create jwt validation args")?;
+
+    let authorization_state =
+        MacroAuthorizationState::new(Arc::new(MacroAuthorizationServiceImpl::new(
+            MacroAuthJwtValidator::new(jwt_args),
+            InternalAuthConfig {
+                api_key: internal_api_key.clone(),
+                default_user_id: None,
+            },
+            macro_authorization::NoBotAuthorizer,
+            PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
+        )));
+
+    let lexical_client = Arc::new(lexical_client::LexicalClient::new(
+        internal_api_key.clone(),
+        LexicalServiceUrl::new()?.to_string(),
+    ));
+
+    let email_service_client = Arc::new(EmailServiceClient::new(
+        internal_api_key.clone(),
+        EmailServiceUrl::new()?.to_string(),
+    ));
+
+    tracing::info!("initialized static file service client");
+
+    // Initialize Redis client for stream service
+    let redis_client = Arc::new(
+        redis::Client::open(config.redis_host.as_ref())
+            .inspect(|client| {
+                client
+                    .get_connection()
+                    .map(|_| tracing::trace!("initialized redis connection"))
+                    .inspect_err(|e| {
+                        tracing::error!(error=?e, "failed to connect to redis");
+                    })
+                    .expect("redis connetion required");
+            })
+            .context("failed to connect to redis")?,
+    );
+    let stream_repo = RedisPostgresStreamRepo::new((*redis_client).clone(), db.clone()).obj();
+
+    tracing::info!("initialized stream repo");
+
+    let connection_manager =
+        connection_gateway::service::dynamodb::create_dynamo_db_connection_manager(dynamodb_client)
+            .await
+            .context("failed to create connection manager")?;
+
+    tracing::info!("initialized connection repo");
+    let connection_gateway_client = Arc::new(ConnectionGatewayClient::new(
+        internal_api_key.clone(),
+        ConnectionGatewayUrl::new()?.to_string(),
+    ));
+
+    let ingress_queue = SqsQueue::new(
+        aws_sdk_sqs::Client::new(&aws_config),
+        notification_queue.to_string(),
+    );
+    let notification_ingress_service = Arc::new(SqsNotificationIngress {
+        queue: ingress_queue,
+    });
+
+    let notification_reader_service = NotificationReaderService {
+        repository: DbNotificationRepository::new(db.clone()),
+        realtime: notification::domain::ports::NoopNotificationRealtimePublisher,
+    };
+    let notification_tool_context =
+        notification::inbound::ai_tool::NotificationToolContext::new(notification_reader_service);
+
+    tracing::info!("initialized notification ingress service");
+    let entity_access_service = Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
+        db.clone(),
+    )));
+
+    let frecency_storage = FrecencyPgStorage::new(db.clone());
+    let frecency_service = FrecencyQueryServiceImpl::new(frecency_storage.clone());
+    let crm_service = crm::domain::service::CrmServiceImpl::new(
+        crm::outbound::companies_repo::CompaniesRepositoryImpl::new(db.clone()),
+        crm::outbound::no_op_resolver::NoOpCompanyMetadataResolver,
+    );
+    let email_service = EmailServiceImpl::new(
+        EmailPgRepo::new(db.clone()),
+        frecency_service.clone(),
+        email::domain::ports::NoOpEnqueuer,
+        crm_service.clone(),
+        entity_access_management::domain::service::EntityAccessManagementServiceImpl::new(
+            entity_access_management::outbound::PgRepository::new(db.clone()),
+        ),
+        0,
+    )
+    .with_contact_gate(std::sync::Arc::new(crm::domain::dnd::DndGate::new(
+        crm::outbound::dnd::PgDndRepo::new(db.clone()),
+    )));
+    let channels_service = ChannelListServiceImpl::new(
+        PgChannelsRepo::new(db.clone()),
+        PgChannelsRepo::new(db.clone()),
+        frecency_storage,
+    );
+    let email_service_for_tools: Arc<ai_tools::ToolEmailService> = Arc::new(email_service.clone());
+    let github_pull_request_service = GithubPullRequestServiceImpl::new(
+        ForeignEntityServiceImpl::new(PgForeignEntityRepo::new(db.clone())),
+        PgGithubPullRequestRepo::new(db.clone()),
+    );
+    let favorites_service = ai_tools::build_favorites_service(db.clone());
+    let soup_service = Arc::new(
+        soup::domain::service::SoupImpl::new(
+            soup::outbound::pg_soup_repo::PgSoupRepo::new(ReadOnlyPool(db.clone())),
+            frecency_service,
+            ReadonlyEmailPreviewAdapter(email_service),
+            channels_service,
+            CallRecordQueryServiceImpl::new(PgCallRepo::new(db.clone())),
+            crm::domain::service::NoOpCrmService,
+            github_pull_request_service,
+        )
+        .with_favorites(favorites_service.clone()),
+    );
+
+    tracing::info!("initialized soup service");
+
+    let s3_client = macro_aws_config::s3_client().await;
+    let document_files = documents::outbound::s3_document_files::S3DocumentFiles::new(
+        db.clone(),
+        s3_client.clone(),
+        config.document_storage_bucket.to_string(),
+    );
+    let s3_upload_adapter = S3UploadUrlAdapter::new(
+        s3_client,
+        config.document_storage_bucket.to_string(),
+        config.docx_document_upload_bucket.to_string(),
+    );
+    let owned_entity_registrar =
+        OwnedEntityRegistrar::new(OwnerGrantPolicy::new(PgBotsRepo::new(db.clone())));
+    let document_repo = PgDocumentRepo::new(db.clone(), owned_entity_registrar.clone());
+
+    let cloudfront_config = CloudFrontConfig {
+        distribution_url: config
+            .document_storage_service_cloudfront_distribution_url
+            .to_string(),
+        signer_public_key_id: config
+            .document_storage_service_cloudfront_signer_public_key_id
+            .to_string(),
+        signer_private_key: config
+            .document_storage_service_cloudfront_signer_private_key
+            .as_ref()
+            .to_string(),
+        presigned_url_expiry_seconds: 3600,
+        browser_cache_expiry_seconds: 86400,
+    };
+    let macro_event_broker = macro_event_broker::MacroEventBrokerService::new(
+        macro_event_broker::KafkaEventPublisher::new(config.kafka_brokers.as_ref())
+            .context("failed to create kafka event publisher")?,
+        event_broker_tracker.clone(),
+    );
+    let properties_service = ai_tools::build_properties_service_with_broker(
+        db.clone(),
+        entity_access_service.clone(),
+        macro_event_broker.clone(),
+    );
+    let task_properties_service = ai_tools::build_task_properties_adapter(
+        db.clone(),
+        properties_service.clone(),
+        entity_access_service.clone(),
+    );
+    // The import pipeline sets the same task system properties on imported
+    // Linear issues (status, priority, due date, assignee).
+    let task_properties_for_import = task_properties_service.clone();
+    let document_properties_for_import =
+        import::outbound::document_properties::DocumentPropertiesApplicator::new(
+            properties_service.clone(),
+        );
+    let document_service = DocumentServiceImpl::new(
+        document_repo,
+        cloudfront_config,
+        sync_service_client.clone(),
+        s3_upload_adapter,
+        task_properties_service,
+        NoOpConnectionService,
+        entity_access_management::domain::service::EntityAccessManagementServiceImpl::new(
+            entity_access_management::outbound::PgRepository::new(db.clone()),
+        ),
+        ForeignEntityServiceImpl::new(PgForeignEntityRepo::new(db.clone())),
+        macro_event_broker.clone(),
+    );
+    // Messages sent by AI tools (chat, agents) dispatch the same side effects
+    // as the document-storage message API, so mentions, replies and document
+    // comments notify recipients and stream to connected clients.
+    let channels_connection_gateway =
+        Arc::new(connection_gateway_client::ConnectionGatewayClient::new(
+            internal_api_key.clone(),
+            ConnectionGatewayUrl::new()?.to_string(),
+        ));
+    let side_effect_clients = ai_tools::ChannelSideEffectClients {
+        connection_gateway: channels_connection_gateway.clone(),
+        sqs: aws_sdk_sqs::Client::new(&aws_config),
+        macro_event_broker: macro_event_broker.clone(),
+    };
+    let lexical_client_for_tools = (*lexical_client).clone();
+    let document_tool_context = DocumentToolContext::new(
+        document_service,
+        (*entity_access_service).clone(),
+        lexical_client_for_tools,
+        sync_service_client.clone(),
+        documents::outbound::editing_worker_client::ReqwestEditingWorkerClient::new(
+            config.ai_editing_worker_url.clone(),
+            std::sync::Arc::new(reqwest::Client::new()),
+        ),
+        config.document_permission_jwt.as_ref().to_string(),
+        ai_tools::build_message_service_with_side_effects(
+            db.clone(),
+            lexical_client.clone(),
+            &side_effect_clients,
+        ),
+    )
+    .with_presentation_files(Arc::new(document_files.clone()))
+    .with_word_document_files(Arc::new(document_files.clone()))
+    .with_design_files(Arc::new(document_files.clone()))
+    .with_photoshop_files(Arc::new(document_files.clone()))
+    .with_illustrator_files(Arc::new(document_files));
+    let document_tool_context = match ai_tools::canvas_artifacts_rollout(
+        config.posthog_api_key.value(),
+        config.posthog_host.value(),
+        config.environment,
+    )? {
+        Some(rollout) => document_tool_context.with_canvas_artifacts(rollout),
+        None => document_tool_context,
+    };
+
+    tracing::info!("initialized document tool context");
+
+    let attachment_provider = attachment::provider::AttachmentProvider {
+        document: documents::inbound::attachment::DocumentAttachmentService::new(
+            document_tool_context.service.clone(),
+            document_tool_context.entity_access_service.clone(),
+            document_tool_context.lexical_client.clone(),
+        ),
+        email_thread: email::inbound::attachment::EmailAttachmentService::new(
+            email_service_for_tools.clone(),
+            entity_access_service.clone(),
+        ),
+        chat: chat::inbound::attachment::ChatAttachmentService::new(
+            Arc::new(chat::outbound::postgres::PgChatRepo::new(
+                db.clone(),
+                owned_entity_registrar.clone(),
+            )),
+            entity_access_service.clone(),
+        ),
+        channel: channels::inbound::attachment::ChannelAttachmentService::new(
+            Arc::new(PgChannelsRepo::new(db.clone())),
+            entity_access_service.clone(),
+        ),
+        static_file: static_file::inbound::attachment::StaticFileAttachmentService::new(Arc::new(
+            static_file::outbound::CdnStaticFileRepo::new(StaticFileServiceUrl::new()?.to_string()),
+        )),
+    };
+    let message_service = Arc::new(
+        chat::domain::service::MessageServiceImpl::new(
+            chat::outbound::postgres::PgChatRepo::new(db.clone(), owned_entity_registrar.clone()),
+            attachment_provider,
+        )
+        .with_event_broker(macro_event_broker.clone()),
+    );
+
+    tracing::info!("initialized attachment provider");
+
+    let email_service_client_external = Arc::new(EmailServiceClientExternal::new(
+        email_service_client.url().to_owned(),
+    ));
+
+    let search_service_client = Arc::new(search_service_client);
+
+    let properties_tool_context = ai_tools::build_properties_tool_context(
+        properties_service.clone(),
+        entity_access_service.clone(),
+    );
+
+    tracing::info!("initialized properties tool context");
+
+    // The AI billing gate below and the email tools' send-as lookup both
+    // reach the authentication service.
+    let auth_service_client = Arc::new(authentication_service_client::AuthServiceClient::new(
+        config
+            .authentication_service_secret_key
+            .as_ref()
+            .to_string(),
+        AuthServiceUrl::new()?.to_string(),
+    ));
+    let user_email_service = Arc::new(
+        EmailServiceImpl::new(
+            EmailPgRepo::new(db.clone()),
+            FrecencyQueryServiceImpl::new(FrecencyPgStorage::new(db.clone())),
+            sqs_client.clone(),
+            crm_service.clone(),
+            entity_access_management::domain::service::EntityAccessManagementServiceImpl::new(
+                entity_access_management::outbound::PgRepository::new(db.clone()),
+            ),
+            0,
+        )
+        .with_contact_gate(std::sync::Arc::new(crm::domain::dnd::DndGate::new(
+            crm::outbound::dnd::PgDndRepo::new(db.clone()),
+        )))
+        // Lets `SendEmail`'s `from` name a verified send-as alias of an inbox.
+        .with_sender_provider(email::outbound::GmailSenderProvider::new(
+            gmail_client::GmailClient::without_watch(),
+            email::outbound::GmailTokenProviderImpl::lazy(
+                (*redis_client).clone(),
+                auth_service_client.clone(),
+            ),
+        ))
+        .with_macro_event_broker(macro_event_broker.clone()),
+    );
+    let email_tool_context = email::inbound::toolset::EmailToolContext::new(
+        user_email_service.clone(),
+        Arc::new(email::domain::ports::NoOpGmailTokenProvider),
+        Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
+            db.clone(),
+        ))),
+        lexical_client.clone(),
+    )
+    .with_attachment_sender(
+        ai_tools::email_attachments::build_email_attachment_sender(
+            user_email_service.clone(),
+            EmailPgRepo::new(db.clone()),
+            document_tool_context.service.clone(),
+        )
+        .await,
+    );
+    let email_tool_context = ai_tools::with_unsubscribe_links(
+        email_tool_context,
+        &db,
+        ai_tools::unsubscribe_public_base(),
+    );
+
+    tracing::info!("initialized email tool context");
+
+    let call_service = CallServiceImpl::new(
+        PgCallRepo::new(db.clone()),
+        NoOpCallRtcClient,
+        NoOpConnectionService,
+        (*entity_access_service).clone(),
+        NoOpNotificationIngress,
+        None::<S3RecordingStorage>,
+        String::new(),
+    );
+    let call_tool_context = CallToolContext::new(call_service, (*entity_access_service).clone());
+
+    tracing::info!("initialized call tool context");
+
+    let chat_tool_context = chat::inbound::toolset::ChatToolContext::new(
+        chat::domain::service::ChatServiceImpl::new(
+            chat::outbound::postgres::PgChatRepo::new(db.clone(), owned_entity_registrar.clone()),
+            Arc::new(ai_toolset::AsyncToolCollection::new()),
+            (),
+            entity_access_management::domain::service::EntityAccessManagementServiceImpl::new(
+                entity_access_management::outbound::PgRepository::new(db.clone()),
+            ),
+        ),
+        (*entity_access_service).clone(),
+    );
+
+    tracing::info!("initialized chat tool context");
+
+    let channel_tool_context = ai_tools::build_channel_tool_context_with_side_effects(
+        db.clone(),
+        lexical_client.clone(),
+        &side_effect_clients,
+    );
+    let user_permissions_service = Arc::new(
+        roles_and_permissions::domain::service::UserRolesAndPermissionsServiceImpl::new(
+            roles_and_permissions::outbound::pgpool::MacroDB::new(db.clone()),
+        ),
+    );
+
+    // The AI billing gate reads allowances, credits, and overage state here;
+    // collection (Stripe) lives in the authentication service, which the
+    // recorder below asks to settle once a payer runs past their allowance
+    // and ENABLE_AI_USAGE_BILLING is enabled. This instance never settles.
+    let ai_pricing = config.ai_pricing();
+    let ai_billing = Arc::new(
+        ai_billing::domain::BillingServiceImpl::new(
+            ai_billing::outbound::RolesTeamsEntitlementSource::new(
+                (*user_permissions_service).clone(),
+                teams::outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+            ),
+            ai_billing::outbound::PgUsageReader::new(db.clone()),
+            ai_billing::outbound::PgBillingRepo::new(db.clone(), ai_pricing),
+            ai_billing::outbound::HttpPaymentGateway::new(auth_service_client.clone()),
+            ai_pricing,
+        )
+        .with_enforcement(config.enable_ai_usage_enforcement),
+    );
+    // A user linked to a platform organization is admitted by its platform
+    // credits instead of this allowance.
+    let admission = ai_billing::composition::with_platform_credits(
+        db.clone(),
+        Arc::new(ai_billing::BillingAdmissionService::new(
+            ai_billing.clone(),
+            config.enable_ai_usage_enforcement,
+        )),
+        config.enable_ai_usage_enforcement,
+        Some(auth_service_client.clone()),
+    );
+    let recorder: Arc<dyn ai_usage::UsageRecorder> =
+        Arc::new(ai_billing::outbound::SettlingUsageRecorder::new(
+            Arc::new(
+                ai_usage::domain::service::UsageServiceImpl::new(
+                    ai_usage::outbound::PgUsageRepo::new(db.clone()),
+                )
+                .with_enforcement(config.enable_ai_usage_enforcement),
+            ),
+            ai_billing.clone(),
+            ai_billing::outbound::HttpSettlementTrigger::new(auth_service_client.clone()),
+            config.enable_ai_usage_billing,
+        ));
+
+    // Per-attempt observations use a separate journal and never feed the
+    // legacy settlement trigger, which remains counted-usage-only and gated by
+    // ENABLE_AI_USAGE_BILLING.
+    let recorder = ai_usage::with_tracking(recorder, ai_usage::pg_tracking(db.clone()));
+
+    let prepaid_run = (config.enable_ai_usage_enforcement
+        == ai_usage::AiUsageEnforcement::EveryFeature)
+        .then(|| service::prepaid_run::PrepaidRun::new(db.clone(), auth_service_client.clone()));
+    // Imports ask the same client whether an organization bought credits.
+    let import_checks = auth_service_client.clone();
+
+    // Skills and documentation selection and Auto model choice decide here,
+    // on the System One model: platform overhead the platform pays for. A
+    // person's own decisions (the SDK's `macro.ai.decide`) are their work:
+    // under prepaid the System One providers cannot be held or charged, so
+    // those run on the fast model as a funded run charged to that person.
+    let decision_classifier = jev::outbound::ChargedClassifier::new(
+        prepaid_run.clone().map(|prepaid| {
+            jev::outbound::FundedModelClassifier::fast(
+                recorder.clone(),
+                Arc::new(prepaid) as Arc<dyn agent::FundedRuns>,
+            )
+        }),
+        crate::system_one::classifier(recorder.clone())?,
+    );
+    let decisions = Arc::new(jev::domain::decisions::DecisionServiceImpl::new(
+        decision_classifier,
+        admission.clone(),
+    ));
+    let tool_free_completions = Arc::new(
+        crate::cognition::service::structured_completion::ToolFreeCompletionService::new(
+            recorder.clone(),
+        ),
+    );
+
+    // The import pipeline: staged/imported external items, Slack discovery,
+    // and the Notion page import job. Built before the tool service context
+    // so the chat toolset gets a wired import context.
+    let mcp_encryption_key = mcp_client::domain::models::AesKey::try_from(
+        config.mcp_credentials_key_secret_name.as_ref(),
+    )
+    .context("invalid MCP credentials encryption key")?;
+    let granola_signing_key = *mcp_encryption_key.as_bytes();
+    let mcp_server_repo = mcp_client::outbound::NativeServerStore::new(
+        mcp_client::outbound::pg_server_repo::PgServerRepo::new(db.clone(), mcp_encryption_key),
+        Some(Arc::new(
+            mcp_client::outbound::auth_service_github_tokens::AuthServiceGithubTokens::new(
+                (*auth_service_client).clone(),
+            ),
+        )),
+    );
+
+    // The Pipedream MCP stack, fully separate from the native one above
+    // (own endpoints, own table, own toolset). Without credentials its
+    // endpoints answer 501 and its toolsets come up empty. Connect-flow
+    // webhooks need both URI and secret; a half-set pair is ignored so we
+    // never mint a callback we cannot serve.
+    let build_pipedream =
+        || -> anyhow::Result<Option<pipedream_mcp::outbound::api::PipedreamClient>> {
+            Ok(
+                match (
+                    config.pipedream_client_id.value(),
+                    config.pipedream_client_secret.value(),
+                    config.pipedream_project_id.value(),
+                ) {
+                    (Some(client_id), Some(client_secret), Some(project_id)) => {
+                        let webhook_uri = match (
+                            config.pipedream_webhook_uri.value(),
+                            config.pipedream_webhook_secret.value(),
+                        ) {
+                            (Some(uri), Some(_)) => Some(uri.to_owned()),
+                            (None, None) => None,
+                            _ => {
+                                tracing::warn!(
+                                    "ignoring incomplete Pipedream webhook config; set both PIPEDREAM_WEBHOOK_URI and PIPEDREAM_WEBHOOK_SECRET"
+                                );
+                                None
+                            }
+                        };
+                        let client = pipedream_mcp::outbound::api::PipedreamClient::new(
+                            pipedream_mcp::outbound::api::PipedreamConfig {
+                                client_id: client_id.to_owned(),
+                                client_secret: client_secret.to_owned(),
+                                project_id: project_id.to_owned(),
+                                environment: config
+                                    .pipedream_environment
+                                    .value()
+                                    .unwrap_or(match config.environment {
+                                        Environment::Production => "production",
+                                        _ => "development",
+                                    })
+                                    .to_owned(),
+                                api_url: config
+                                    .pipedream_api_url
+                                    .value()
+                                    .unwrap_or(pipedream_mcp::outbound::api::DEFAULT_API_URL)
+                                    .to_owned(),
+                                mcp_url: config
+                                    .pipedream_mcp_url
+                                    .value()
+                                    .unwrap_or(pipedream_mcp::outbound::api::DEFAULT_MCP_URL)
+                                    .to_owned(),
+                                allowed_origins: match config.pipedream_allowed_origins.value() {
+                                    Some(origins) => origins
+                                        .split(',')
+                                        .map(|origin| origin.trim().to_owned())
+                                        .filter(|origin| !origin.is_empty())
+                                        .collect(),
+                                    None => match config.environment {
+                                        Environment::Production => {
+                                            vec![brand::brand().web_origin.clone()]
+                                        }
+                                        Environment::Develop => vec![
+                                            "https://dev.macro.com".to_owned(),
+                                            "http://localhost:3000".to_owned(),
+                                        ],
+                                        Environment::Local => {
+                                            vec!["http://localhost:3000".to_owned()]
+                                        }
+                                    },
+                                },
+                            },
+                        )
+                        .context("failed to build Pipedream client")?;
+                        Some(match webhook_uri {
+                            Some(uri) => client.with_webhook_uri(uri),
+                            None => client,
+                        })
+                    }
+                    _ => {
+                        tracing::info!(
+                            "Pipedream credentials not set; Pipedream MCP connectors disabled"
+                        );
+                        None
+                    }
+                },
+            )
+        };
+    // Which provider holds app grants (`CONNECTIONS_PROVIDER`); every path
+    // below - connect routes, tools, imports, Granola - follows the choice.
+    let connections_provider =
+        pipedream_mcp::outbound::provider::ConnectionsProvider::from_setting(
+            config.connections_provider.value(),
+        )?;
+    let composio_config = match (
+        connections_provider,
+        config.composio_api_key_secret_name.0.as_ref(),
+    ) {
+        (pipedream_mcp::outbound::provider::ConnectionsProvider::Composio, Some(api_key)) => {
+            Some(pipedream_mcp::outbound::composio::ComposioConfig {
+                api_key: api_key.as_ref().to_owned(),
+                api_url: pipedream_mcp::outbound::composio::DEFAULT_API_URL.to_owned(),
+                callback_url: Some(ai_tools::connect_complete_url()?),
+            })
+        }
+        _ => None,
+    };
+    let pipedream_client: ai_tools::ToolPipedreamConnection =
+        pipedream_mcp::outbound::provider::ConnectionsClient::select(
+            connections_provider,
+            build_pipedream,
+            composio_config,
+        )?
+        // Imports and other connected-app reads are counted with mail's
+        // Composio calls, so their cost is tracked.
+        .map(|client| {
+            Arc::new(client.with_usage(Arc::new(
+                pipedream_mcp::outbound::composio::PgUsageRecorder::new(db.clone()),
+            )))
+        });
+    // Amalgament: upstream's Macro Connect backend (`ConnectorBackends`) is
+    // not wired here. `connectors` is the deployment's one connections
+    // client (Pipedream or Composio), whose calls are counted.
+    let connectors: ai_tools::ToolPipedreamConnection = pipedream_client.clone();
+    let pipedream_repo =
+        pipedream_mcp::outbound::pg_connection_repo::PgConnectionRepo::new(db.clone());
+    let granola_sync: Option<Arc<dyn granola_sync::domain::service::SyncService>> =
+        pipedream_client.as_ref().map(|client| {
+            Arc::new(granola_sync::domain::service::Service {
+                repo: granola_sync::outbound::pg_repo::PgSyncRepository::new(
+                    db.clone(),
+                    &granola_signing_key,
+                ),
+                granola: granola_sync::outbound::api::GranolaApi(client.clone()),
+                accounts: granola_sync::outbound::accounts::ConnectedAccounts(
+                    pipedream_repo.clone(),
+                ),
+                verifier: granola_sync::outbound::signature::StandardWebhooks,
+                calls: Arc::new(call::domain::imports::CallImportServiceImpl(
+                    call::outbound::pg_imported_call_repo::PgImportedCallRepository::new(
+                        db.clone(),
+                    ),
+                    macro_event_broker.clone(),
+                )),
+                public_url: public_url.to_string(),
+            }) as Arc<dyn granola_sync::domain::service::SyncService>
+        });
+    let granola_worker = granola_sync
+        .as_ref()
+        .map(|service| tokio::spawn(granola_sync::inbound::run_worker(service.clone())));
+
+    // The one sanctioned meeting point of the two MCP stacks: agents load
+    // tools through this selector, which prefers a user's Pipedream
+    // connectors and falls back to the native ones (see `mcp_select`).
+    // The import service's live Slack source shares this selector.
+    // Connections teammates shared with a user load beside their own; each
+    // call through a share is authorized and recorded on its way out.
+    // Whether the platform answers someone's membership as support, cached
+    // for a minute; sharing refuses when it cannot be asked.
+    let support_roles: Arc<dyn pipedream_mcp::domain::ports::SupportRoles> = Arc::new(
+        super::connection_sharing::CachedSupportRoles::new(Arc::new(
+            super::connection_sharing::PlatformSupportRoles::new(import_checks.clone()),
+        )),
+    );
+    let share_gate: Arc<dyn pipedream_mcp::domain::service::sharing::ShareGate> = Arc::new(
+        pipedream_mcp::domain::service::sharing::ConnectionSharing::new(
+            Arc::new(pipedream_repo.clone()),
+            Arc::new(pipedream_client.clone()),
+            support_roles.clone(),
+        ),
+    );
+    // Custom MCP servers teammates shared load the same way: beside the
+    // user's own, each call authorized and recorded (`mcp_client`'s
+    // SECURITY.md).
+    let server_sharing = Arc::new(mcp_client::domain::service::sharing::ServerSharing::new(
+        Arc::new(mcp_server_repo.clone()),
+        support_roles.clone(),
+    ));
+    ai_tools::mark_mcp_server_sharing_wired();
+    let mcp_selector: Arc<ai_tools::ToolMcpSelector> = Arc::new(
+        mcp_select::McpToolSelector::new(
+            Arc::new(mcp_server_repo.clone()),
+            mcp_http.clone(),
+            Arc::new(pipedream_repo.clone()),
+            Arc::new(pipedream_client.clone()),
+        )
+        .with_sharing(share_gate)
+        .with_server_sharing(server_sharing.clone()),
+    );
+
+    // Nudges the user's connected clients when import rows flip, so setup
+    // sections and chat surfaces update immediately instead of on the next
+    // poll (see import::outbound::gateway_notifier).
+    let import_notify = import::outbound::gateway_notifier::gateway_import_notify(
+        channels_connection_gateway.clone(),
+    );
+
+    let initiative_tool_context = ai_tools::build_initiative_tool_context(
+        db.clone(),
+        &document_tool_context,
+        properties_service.clone(),
+        entity_access_service.clone(),
+        macro_event_broker.clone(),
+    );
+
+    let databases_tool_context = ai_tools::build_databases_tool_context(
+        db.clone(),
+        entity_access_service.clone(),
+        ai_tools::ToolTableEventPublisher::Gateway(
+            databases::outbound::gateway_event_publisher::GatewayTableEventPublisher::new(
+                channels_connection_gateway.as_ref().clone(),
+            ),
+        ),
+        ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+    );
+    let crm_tool_context = ai_tools::build_crm_tool_context(db.clone());
+    let pipeline_tool_context = ai_tools::build_pipeline_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        &crm_tool_context,
+    );
+    let project_tool_context = ai_tools::build_project_tool_context(
+        db.clone(),
+        macro_event_broker.clone(),
+        entity_access_service.clone(),
+        document_tool_context.service.clone(),
+        user_email_service.clone(),
+        databases_tool_context.service.clone(),
+    );
+
+    let entity_creator = ai_tools::ToolEntityCreator {
+        document_creator: document_tool_context.creator.clone(),
+        entity_access_service: entity_access_service.clone(),
+        channel_service: channel_tool_context.service.clone(),
+        task_properties: task_properties_for_import,
+        document_properties: document_properties_for_import,
+        team_repository: ai_tools::build_team_repository(db.clone()),
+        initiative_service: initiative_tool_context.service.clone(),
+        project_service: project_tool_context.service.clone(),
+        databases_service: databases_tool_context.service.clone(),
+        document_service: document_tool_context.service.clone(),
+    };
+    // CRM readers keep their pages here; the import sweeper deletes expired
+    // ones and disconnecting an app deletes its pages.
+    let crm_checkpoints: Arc<dyn import::outbound::pg_crm_checkpoints::ReadCheckpoints> =
+        Arc::new(import::outbound::pg_crm_checkpoints::PgCrmReadCheckpoints::new(db.clone()));
+    // Every connected-app call an import makes is counted, and a run stops
+    // at its ceiling (`import::domain::models::calls`).
+    let import_purchases: Arc<dyn import::domain::ports::ImportPurchases> = Arc::new(
+        ai_tools::import_purchases::PlatformImportPurchases::new(Some(import_checks.clone())),
+    );
+    let import_calls = Arc::new(import::outbound::counted_proxy::ImportMeter::new(
+        Arc::new(import::outbound::pg_import_repo::PgImportRepo::new(
+            db.clone(),
+        )),
+        import_purchases.clone(),
+    ));
+    let import_service = Arc::new(
+        import::domain::service::ImportServiceImpl::new(
+            ai_tools::build_import_repo(db.clone()),
+            mcp_selector.clone(),
+            Arc::new(entity_creator),
+            recorder.clone(),
+        )
+        .with_slack_source(Arc::new(
+            import::outbound::mcp_slack_source::McpSlackSource::new(mcp_selector.clone()),
+        ))
+        .with_tracker_connections(
+            Arc::new(
+                import_linear::outbound::client::PipedreamLinearConnections::new(
+                    Arc::new(pipedream_repo.clone()),
+                    import::outbound::counted_proxy::CountedProxy::wrap(
+                        &pipedream_client,
+                        &import_calls,
+                        import::domain::models::ImportSource::Linear,
+                    ),
+                ),
+            ),
+            Arc::new(
+                import_jira::outbound::client::PipedreamJiraConnections::new(
+                    Arc::new(pipedream_repo.clone()),
+                    import::outbound::counted_proxy::CountedProxy::wrap(
+                        &pipedream_client,
+                        &import_calls,
+                        import::domain::models::ImportSource::Jira,
+                    ),
+                ),
+            ),
+        )
+        .with_crm_connections(
+            ai_tools::import_crm::crm_readers(
+                &Arc::new(pipedream_repo.clone()),
+                &pipedream_client,
+                &import_calls,
+                crm_checkpoints.clone(),
+            ),
+            Arc::new(ai_tools::import_crm::CrmImportWriter::new(
+                &pipeline_tool_context,
+                &crm_tool_context,
+                ai_tools::build_team_repository(db.clone()),
+                crm::outbound::dnd::PgDndRepo::new(db.clone()),
+            )),
+        )
+        .with_crm_checkpoints(crm_checkpoints.clone())
+        // Triage is the importing person's work: each batch is a funded run
+        // charged to them.
+        .with_ai_funding(
+            prepaid_run
+                .clone()
+                .map(|prepaid| Arc::new(prepaid) as Arc<dyn agent::FundedRuns>),
+        )
+        // This process runs the import sweeper, which sends tripped import
+        // limits to the operator through the platform.
+        .with_limit_alerts(Arc::new(
+            ai_tools::import_purchases::PlatformLimitAlerts::new(import_checks.clone()),
+        ))
+        .with_task_tool(
+            import::domain::models::ImportSource::Asana,
+            Arc::new(import_asana::outbound::client::AsanaConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Asana,
+                ),
+            )),
+        )
+        .with_task_tool(
+            import::domain::models::ImportSource::Trello,
+            Arc::new(import_trello::outbound::client::TrelloConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Trello,
+                ),
+            )),
+        )
+        .with_task_tool(
+            import::domain::models::ImportSource::Clickup,
+            Arc::new(import_clickup::outbound::client::ClickUpConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Clickup,
+                ),
+            )),
+        )
+        .with_task_tool(
+            import::domain::models::ImportSource::Github,
+            Arc::new(import_github::outbound::client::GitHubConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Github,
+                ),
+            )),
+        )
+        .with_task_tool(
+            import::domain::models::ImportSource::Todoist,
+            Arc::new(import_todoist::outbound::client::TodoistConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Todoist,
+                ),
+            )),
+        )
+        .with_task_tool(
+            import::domain::models::ImportSource::Monday,
+            Arc::new(import_monday::outbound::client::MondayConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Monday,
+                ),
+            )),
+        )
+        .with_notion_connections(Arc::new(
+            import_notion::outbound::pipedream::PipedreamNotionConnections::new(
+                Arc::new(pipedream_repo.clone()),
+                import::outbound::counted_proxy::CountedProxy::wrap(
+                    &pipedream_client,
+                    &import_calls,
+                    import::domain::models::ImportSource::Notion,
+                ),
+            ),
+        ))
+        .with_admission(admission.clone())
+        .with_notifier(import_notify)
+        .with_job_shutdown(import_jobs.shutdown.clone(), import_jobs.tracker.clone()),
+    );
+    let import_service = Arc::new(ai_tools::import_mapped::with_mapped_import(
+        Arc::unwrap_or_clone(import_service),
+        db.clone(),
+        Arc::new(pipedream_repo.clone()),
+        pipedream_client.as_deref(),
+        import_jobs.funding.clone(),
+        Some(import_purchases),
+    ));
+    // Connections made once to import are disconnected by the sweeper once
+    // their import finished cleanly and the grace period passed.
+    let import_service = match &pipedream_client {
+        Some(client) => Arc::new(
+            Arc::unwrap_or_clone(import_service).with_one_time_connections(
+                Arc::new(ai_tools::import_one_time::OneTimeImportConnections::new(
+                    pipedream_repo.clone(),
+                    client.clone(),
+                )),
+                import::domain::service::one_time::ONE_TIME_GRACE,
+            ),
+        ),
+        None => import_service,
+    };
+
+    // Notion workspace imports outlive the process running them: on shutdown
+    // a running job hands its run over, and the sweeper adopts runs whose
+    // process stopped holding them (other replicas' live runs are leased, so
+    // it leaves them alone). Slack and single-page jobs heal on read. This is
+    // the process's only sweeper.
+    import_jobs.tracker.spawn({
+        let import_service = import_service.clone();
+        let shutdown = import_jobs.shutdown.clone();
+        async move { import_service.sweep_stalled_notion_imports(shutdown).await }
+    });
+    tracing::info!("initialized import service");
+
+    let databases_sql_tool_context = ai_tools::build_databases_sql_tool_context(
+        &databases_tool_context,
+        soup_service.clone(),
+        db.clone(),
+    );
+    let crm_review_tool_context = ai_tools::build_crm_review_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        &pipeline_tool_context,
+    );
+    let crm_transfer_tool_context = ai_tools::build_crm_transfer_tool_context(
+        &pipeline_tool_context,
+        &crm_tool_context,
+        &document_tool_context,
+    );
+
+    let calendar_tool_context = ai_tools::build_calendar_tool_context(
+        db.clone(),
+        CalendarServiceUrl::new()?,
+        internal_api_key.clone(),
+        call_tool_context.service.clone(),
+        AppServiceUrl::new()?,
+        macro_env_var::maybe_read_env("ENABLE_CALENDAR_ADD_SHARED_EVENT")
+            .and_then(|value| value.parse::<bool>().ok())
+            .unwrap_or(false),
+    );
+    let apps_tool_context = ai_tools::build_apps_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        soup_service.clone(),
+        ai_tools::ToolAppShareRequests::over_ingress(notification_ingress_service.clone()),
+        ai_tools::ToolAppTasks::over(document_tool_context.creator.clone()),
+        // The same Redis count of app calls the app itself runs under.
+        workspace_apps::domain::ports::DynQueryRateLimit::new(
+            workspace_apps::outbound::query_rate_limit::SharedQueryRateLimit(
+                rate_limit::RateLimitServiceImpl {
+                    repo: rate_limit::RedisRateLimitAdapter { redis: (*redis_client).clone() },
+                },
+            ),
+        ),
+    );
+    let publishing_tool_context =
+        ai_tools::build_publishing_tool_context(db.clone(), &databases_tool_context);
+    let domains_tool_context = ai_tools::build_domains_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        pipedream_client.clone(),
+    )?;
+    let workers_tool_context = ai_tools::build_workers_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        soup_service.clone(),
+        ai_tools::build_worker_crm(db.clone(), &databases_tool_context, &pipeline_tool_context),
+        Some(AppServiceUrl::new()?.to_string()),
+    )
+    // Chat runs workers on the same run service as the routes when they are
+    // on; off, RunWorker says running is not available.
+    .with_optional_runs(worker_runs)
+    // A worker built from a code project changes through its project.
+    .with_projects(crate::project_workers::worker_projects(
+        code_projects.clone(),
+        databases_tool_context.entity_access_service.clone(),
+    ));
+    let custom_connections_tool_context = ai_tools::build_custom_connections_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        Some(macro_service_urls::AppServiceUrl::new()?.to_string()),
+    );
+    let forms_tool_context = ai_tools::build_forms_tool_context(
+        db.clone(),
+        &document_tool_context,
+        &databases_tool_context,
+        &calendar_tool_context,
+        Some(channels_connection_gateway.as_ref().clone()),
+        ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+        ai_tools::FormsToolConfig {
+            app_origin: macro_service_urls::AppServiceUrl::new()?.to_string(),
+            editing_worker_url: config.ai_editing_worker_url.clone(),
+            static_files: static_file_service_client::StaticFileServiceClient::new(
+                internal_api_key.clone(),
+                macro_service_urls::StaticFileServiceUrl::new()?.to_string(),
+            ),
+        },
+    );
+    // UpdateSharing reaches apps through their own service.
+    let project_tool_context = project_tool_context
+        .with_app_shares(Arc::new(ai_tools::ToolAppShares(apps_tool_context.clone())));
+    let trash_tool_context = ai_tools::build_trash_tool_context(
+        db.clone(),
+        &project_tool_context,
+        &databases_tool_context,
+        &forms_tool_context,
+        &crm_tool_context,
+        &apps_tool_context,
+    );
+
+    let integration_analytics = IntegrationAnalytics::new(server_analytics);
+    let analytics_for_disconnect = integration_analytics.clone();
+    let checkpoints_for_disconnect = crm_checkpoints.clone();
+    let pipedream_disconnected_hook: pipedream_mcp::inbound::axum_router::PipedreamDisconnectedHook =
+        Arc::new(
+            move |connection: pipedream_mcp::domain::models::PipedreamConnection| {
+                analytics_for_disconnect.record(
+                    connection.user_id.clone(),
+                    IntegrationChange::Disconnected,
+                    IntegrationEvent::pipedream(&connection.app_slug),
+                );
+                // A disconnected app's half-read records are deleted at once.
+                let checkpoints = checkpoints_for_disconnect.clone();
+                Box::pin(async move {
+                    if let Err(error) = checkpoints
+                        .forget_app(&connection.user_id, &connection.app_slug)
+                        .await
+                    {
+                        tracing::warn!(error = ?error, "failed to drop CRM read pages of a disconnected app");
+                    }
+                })
+            },
+        );
+    let code_projects_tool_context = ai_tools::ToolCodeProjectsContext::unwired(
+        databases_tool_context.entity_access_service.clone(),
+    )
+    .with_service(code_projects);
+    let site_capture_tool_context = ai_tools::build_site_capture_tool_context(
+        db.clone(),
+        &document_tool_context,
+        &project_tool_context,
+        &apps_tool_context,
+        &code_projects_tool_context,
+    )?;
+    let prospecting_tool_context = ai_tools::build_prospecting_tool_context(
+        db.clone(),
+        &databases_tool_context,
+        &crm_transfer_tool_context,
+        &document_tool_context,
+        Some(auth_service_client.clone()),
+    );
+    let tool_service_context = ai_tools::ToolServiceContext {
+        tool_results: agent::ToolResultLimit::default(),
+        memory_tool_context: ai_tools::memory::build_memory_tool_context(
+            db.clone(),
+            recorder.clone(),
+            admission.clone(),
+        ),
+        cognition_tool_context: ai_tools::build_cognition_tool_context()?,
+        connector_tool_context: ai_tools::build_connector_tool_context(db.clone(), None, None),
+        connection_tool_context: ai_tools::build_connection_tool_context(
+            db.clone(),
+            pipedream_client.clone(),
+            Some(pipedream_disconnected_hook.clone()),
+        )?
+        .with_custom_servers(server_sharing.clone()),
+        search_service_client: search_service_client.clone(),
+        email_service_client: email_service_client_external.clone(),
+        soup_service: soup_service.clone(),
+        email_service: email_service_for_tools.clone(),
+        activity_service: ai_tools::build_activity_read_service(
+            db.clone(),
+            properties_service,
+            entity_access_service.clone(),
+        ),
+        image_generation_tool_context: ai_tools::build_image_generation_tool_context(
+            &document_tool_context,
+            ai_tools::build_image_generator_from_env(),
+            recorder.clone(),
+        )?,
+        message_tool_context: ai_tools::build_message_tool_context(&document_tool_context),
+        document_tool_context: document_tool_context.clone(),
+        properties_tool_context: properties_tool_context.clone(),
+        email_tool_context: email_tool_context.clone(),
+        call_tool_context: call_tool_context.clone(),
+        booking_management_tool_context: ai_tools::build_booking_management_tool_context(
+            CalendarServiceUrl::new()?,
+            internal_api_key.clone(),
+            config.environment,
+        ),
+        booking_link_tool_context: ai_tools::build_booking_link_tool_context(
+            db.clone(),
+            config.environment,
+        ),
+        calendar_tool_context,
+        team_calendar_tool_context: ai_tools::build_team_calendar_tool_context(
+            db.clone(),
+            macro_env_var::maybe_read_env("CALENDAR_TEAM_SHARING_ENABLED")
+                .and_then(|value| value.parse::<bool>().ok())
+                .unwrap_or(false),
+        ),
+        notification_tool_context: notification_tool_context.clone(),
+        item_notification_preference_tool_context:
+            ai_tools::build_item_notification_preference_tool_context(db.clone()),
+        database_webhook_tool_context: ai_tools::build_database_webhook_tool_context(
+            db.clone(),
+            &databases_tool_context,
+            Some(macro_service_urls::AppServiceUrl::new()?.to_string()),
+        ),
+        databases_tool_context,
+        forms_tool_context,
+        dashboard_tool_context: ai_tools::build_dashboard_tool_context(
+            db.clone(),
+            entity_access_service.clone(),
+            soup_service.clone(),
+        ),
+        apps_tool_context,
+        publishing_tool_context,
+        domains_tool_context,
+        site_style_tool_context: ai_tools::build_site_style_tool_context()?,
+        site_capture_tool_context,
+        workers_tool_context,
+        // The same service as the routes when projects are on; off, the
+        // tools say so.
+        code_projects_tool_context,
+        custom_connections_tool_context,
+        databases_sql_tool_context,
+        import_tool_context: import::inbound::toolset::ImportToolContext::wired(
+            import_service.clone(),
+        )
+        .with_app_origin(macro_service_urls::AppServiceUrl::new()?.to_string()),
+        // Chat runs outside sessions, so the turn's own flag says whether a
+        // person is there.
+        mcp_server_tool_context: ai_tools::ToolMcpServerToolContext::wired(
+            mcp_client::domain::service::ServerDirectory::new(Arc::new(mcp_server_repo.clone())),
+        )
+        .with_app_origin(macro_service_urls::AppServiceUrl::new()?.to_string())
+        .with_sharing(
+            mcp_client::inbound::toolset::sharing::McpServerSharingToolContext::wired(
+                Arc::new(mcp_server_repo.clone()),
+                support_roles.clone(),
+                Arc::new(mcp_client::inbound::toolset::sharing::NoSessionTurns),
+            )
+            .with_app_origin(macro_service_urls::AppServiceUrl::new()?.to_string()),
+        ),
+        chat_tool_context,
+        channel_tool_context,
+        channel_media_upload_tool_context: ai_tools::build_channel_media_upload_tool_context()?,
+        bot_tool_context: ai_tools::build_bot_tool_context(
+            db.clone(),
+            ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+            entity_access_service.clone(),
+            DocumentStorageServiceUrl::new()?.to_string(),
+            pipedream_client.clone(),
+        ),
+        read_agent_session_context: ai_tools::build_read_agent_session_context(
+            db.clone(),
+            entity_access_service.clone(),
+        ),
+        coding_agent_tool_context: ai_tools::build_coding_agent_tool_context(
+            macro_service_urls::AgentHarnessServiceUrl::new()?,
+            internal_api_key.clone(),
+        )?,
+        project_tool_context,
+        trash_tool_context,
+        favorites_tool_context: ai_tools::build_favorites_tool_context(
+            favorites_service,
+            entity_access_service.clone(),
+        ),
+        initiative_tool_context,
+        team_tool_context: ai_tools::build_team_tool_context(db.clone()),
+        team_admin_tool_context: ai_tools::build_team_admin_tool_context(
+            db.clone(),
+            Some(import_checks.clone()),
+            &macro_service_urls::AppServiceUrl::new()?.to_string(),
+        ),
+        crm_stage_tool_context: ai_tools::build_crm_stage_tool_context(
+            db.clone(),
+            &crm_tool_context,
+        ),
+        crm_tool_context,
+        pipeline_tool_context,
+        crm_review_tool_context,
+        crm_transfer_tool_context,
+        skill_tool_context: ai_tools::build_skill_tool_context(
+            search_service_client.clone(),
+            soup_service.clone(),
+            &document_tool_context,
+        ),
+        schedule_tool_context: ai_tools::build_routine_tool_context()?,
+        anthropic_tool_context: ai_tools::build_anthropic_tool_context(),
+        web_search_provider: ai_tools::build_web_search_provider_from_env(),
+        prospecting_tool_context,
+        content_tool_context: ai_tools::build_content_tool_context(db.clone()),
+        admission,
+        recorder,
+        usage_context: ai_usage::UsageContext::system(ai_usage::AiFeature::Chat),
+    };
+    let all_tools = ai_tools::tools_for(ai_tools::AiHost::Chat);
+    let all_tools_toolset = all_tools.toolset.clone();
+    let all_tools_deferred = all_tools.deferred.clone();
+    let all_tools_prompt: Arc<dyn std::fmt::Display + Send + Sync> =
+        Arc::new(all_tools.prompt.to_string());
+
+    // Build memory service
+    // Under prepaid AI, memory generation is funded like every other
+    // background run.
+    let funded_runs = prepaid_run
+        .clone()
+        .map(|prepaid| Arc::new(prepaid) as Arc<dyn agent::FundedRuns>);
+    let memory_service =
+        ai_tools::memory::build_memory_service(db.clone(), tool_service_context.clone());
+    let memory_service = Arc::new(match funded_runs {
+        Some(funding) => memory_service.with_funding(funding),
+        None => memory_service,
+    });
+
+    tracing::info!("initialized memory service");
+
+    // Build the AI cost service. It backs both the admin query/pricing router
+    // and the usage recorder threaded through the tool service context.
+    let usage_service = Arc::new(
+        ai_usage::domain::service::UsageServiceImpl::new(ai_usage::outbound::PgUsageRepo::new(
+            db.clone(),
+        ))
+        .with_enforcement(config.enable_ai_usage_enforcement),
+    );
+
+    tracing::info!("initialized ai cost service");
+
+    let onboarding_service = Arc::new(onboarding::domain::service::OnboardingServiceImpl::new(
+        onboarding::outbound::pg_onboarding_repo::PgOnboardingRepo::new(db.clone()),
+        Arc::new(mcp_server_repo.clone()),
+    ));
+
+    tracing::info!("initialized onboarding service");
+
+    let mcp_client_public_url = &public_url;
+    let mcp_client_metadata = mcp_client::domain::models::OAuthClientMetadata::new(
+        format!("{mcp_client_public_url}/mcp/servers/auth/client-metadata"),
+        format!("{mcp_client_public_url}/mcp/servers/auth/callback"),
+    );
+    let mcp_oauth_state_store =
+        mcp_client::outbound::redis_state_store::RedisOAuthStateStore::new(redis_client.clone());
+    let mcp_pre_registered =
+        mcp_client::domain::provider_registry::PreRegisteredProviders::from_env()?;
+    let mcp_oauth = mcp_client::outbound::oauth::OAuthService::new(
+        mcp_server_repo.clone(),
+        mcp_oauth_state_store,
+        mcp_client_metadata.clone(),
+        mcp_http,
+        mcp_pre_registered,
+    );
+    // Record connector connects and disconnects for product analytics.
+    let analytics_for_auth_hook = integration_analytics.clone();
+    let mcp_auth_hook: mcp_client::inbound::axum_router::McpAuthCompletedHook =
+        Arc::new(move |record: mcp_client::domain::models::McpServerRecord| {
+            analytics_for_auth_hook.record(
+                record.user_id,
+                IntegrationChange::Connected,
+                IntegrationEvent::mcp_server(&record.url),
+            );
+            Box::pin(async {})
+        });
+    let analytics_for_mcp_removed_hook = integration_analytics.clone();
+    let mcp_removed_hook: mcp_client::inbound::axum_router::McpServerRemovedHook =
+        Arc::new(move |record: mcp_client::domain::models::McpServerRecord| {
+            if let Some(event) = IntegrationEvent::removed_mcp_server(&record) {
+                analytics_for_mcp_removed_hook.record(
+                    record.user_id,
+                    IntegrationChange::Disconnected,
+                    event,
+                );
+            }
+            Box::pin(async {})
+        });
+    let mcp_state = mcp_client::inbound::McpRouterState::new(
+        mcp_server_repo,
+        mcp_oauth,
+        authorization_state.clone(),
+        mcp_client_metadata,
+    )
+    .with_auth_completed_hook(mcp_auth_hook)
+    .with_server_removed_hook(mcp_removed_hook)
+    .with_support_roles(support_roles.clone());
+    let server_share_use_store = mcp_state.store();
+
+    let analytics_for_pipedream_hook = integration_analytics.clone();
+    let pipedream_auth_hook: pipedream_mcp::inbound::axum_router::PipedreamAuthCompletedHook =
+        Arc::new(
+            move |connection: pipedream_mcp::domain::models::PipedreamConnection| {
+                analytics_for_pipedream_hook.record(
+                    connection.user_id,
+                    IntegrationChange::Connected,
+                    IntegrationEvent::pipedream(&connection.app_slug),
+                );
+                Box::pin(async {})
+            },
+        );
+    let share_use_store = Arc::new(pipedream_repo.clone());
+    let pipedream_state = pipedream_mcp::inbound::PipedreamRouterState::new(
+        pipedream_repo,
+        connectors,
+        authorization_state.clone(),
+    )
+    .with_auth_completed_hook(pipedream_auth_hook)
+    .with_disconnected_hook(pipedream_disconnected_hook)
+    .with_support_roles(support_roles)
+    .with_routine_owners(Arc::new(super::connection_sharing::StoredRoutineOwners(
+        Arc::new(
+            scheduled_action::outbound::pg_scheduled_action_repo::PgScheduledActionRepo::new(
+                db.clone(),
+                entity_registry_db_utils::OwnedEntityRegistrar::new(
+                    entity_registry::OwnerGrantPolicy::new(
+                        bots::outbound::pg_bots_repo::PgBotsRepo::new(db.clone()),
+                    ),
+                ),
+            ),
+        ),
+    )));
+
+    let cancellation = tokio_util::sync::CancellationToken::new();
+    super::connection_sharing::start_retention(
+        share_use_store,
+        cancellation.clone(),
+        event_broker_tracker.clone(),
+    );
+    // Amalgament: scheduled memory generation is upstream's new nightly
+    // model work for every enrolled user. It stays off under prepaid AI, where
+    // it would spend people's credits on runs they did not start.
+    if !matches!(config.environment, Environment::Local)
+        && !ai_usage::config::requires_prepaid_financial_scope()
+    {
+        // Without a PostHog key there is no kill switch, and refresh runs.
+        let memory_flags = config
+            .posthog_api_key
+            .value()
+            .map(|key| {
+                feature_flags::outbound::posthog::PostHogFeatureFlags::new(
+                    config
+                        .posthog_host
+                        .value()
+                        .unwrap_or(crate::DEFAULT_POSTHOG_HOST),
+                    key.to_owned(),
+                    std::time::Duration::from_secs(3),
+                    config.environment,
+                )
+                .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))
+            })
+            .transpose()?;
+        memory::schedule::start(
+            memory_service.clone(),
+            memory_flags,
+            &event_broker_tracker,
+            cancellation.clone(),
+        )?;
+    }
+    super::connection_sharing::start_server_share_retention(
+        server_share_use_store,
+        cancellation.clone(),
+        event_broker_tracker.clone(),
+    );
+    let router = api::build_router(ApiContext {
+        db: db.clone(),
+        email_service_client_external,
+        sqs_client: Arc::new(sqs_client),
+        document_storage_client: Arc::new(document_storage_client),
+        search_service_client,
+        authorization_state,
+        user_permissions_service,
+        non_user_owners,
+        ai_admission: tool_service_context.admission.clone(),
+        prepaid_run,
+        decisions,
+        tool_free_completions,
+        ai_billing,
+        internal_api_key: config.internal_api_key.clone(),
+        config: Arc::new(config),
+        notification_ingress_service,
+        connection_repo: connection_manager.persistence,
+        connection_gateway_client,
+        soup_service,
+        email_service: email_service_for_tools,
+        stream_repo,
+        document_tool_context,
+        memory_service,
+        usage_service,
+        properties_tool_context,
+        email_tool_context: email_tool_context.clone(),
+        call_tool_context,
+        tool_service_context,
+        all_tools: all_tools_toolset,
+        all_tools_deferred,
+        all_tools_prompt,
+        entity_access_service,
+        message_service,
+        ai_stream_registry: service::ai_stream_registry::AiStreamRegistry::new(
+            redis_client.clone(),
+        ),
+        web_rate_limiter: rate_limit::RateLimitServiceImpl {
+            repo: rate_limit::RedisRateLimitAdapter {
+                redis: (*redis_client).clone(),
+            },
+        },
+        mcp_state,
+        pipedream_state,
+        granola_sync,
+        mcp_selector,
+        outside_actions,
+        import_service,
+        onboarding_service,
+        macro_event_broker: macro_event_broker.clone(),
+    });
+    let workers = granola_worker
+        .into_iter()
+        .map(tokio_util::task::AbortOnDropHandle::new)
+        .collect();
+    Ok(CognitionRuntime {
+        router,
+        workers,
+        cancellation,
+    })
+}

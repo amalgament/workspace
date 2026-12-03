@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO database_webhook_rows_daily AS d (database_id, day, rows)\n            SELECT $1, $2, $3::BIGINT WHERE $3::BIGINT <= $4::BIGINT\n            ON CONFLICT (database_id, day) DO UPDATE\n                SET rows = d.rows + EXCLUDED.rows\n                WHERE d.rows + EXCLUDED.rows <= $4::BIGINT\n            RETURNING rows\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rows",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c037bd1ec9cfb701e09de64a503fb735a7178e98c79de79077de1499c543d7ad"
+}

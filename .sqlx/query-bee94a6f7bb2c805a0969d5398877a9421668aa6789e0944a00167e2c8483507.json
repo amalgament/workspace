@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.base_sha FROM code_drafts d JOIN code_projects p ON p.id = d.project_id WHERE p.team_id = $1 AND p.id = $2 AND p.deleted_at IS NULL AND d.branch = $3 AND d.state = 'open'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "base_sha",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bee94a6f7bb2c805a0969d5398877a9421668aa6789e0944a00167e2c8483507"
+}

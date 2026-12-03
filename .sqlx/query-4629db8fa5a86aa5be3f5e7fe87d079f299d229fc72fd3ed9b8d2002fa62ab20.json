@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_domains SET is_primary = true WHERE team_id = $1 AND hostname = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4629db8fa5a86aa5be3f5e7fe87d079f299d229fc72fd3ed9b8d2002fa62ab20"
+}

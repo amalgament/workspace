@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.email_address FROM email_message_recipients r\n             JOIN email_contacts c ON c.id = r.contact_id\n             WHERE r.message_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email_address",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "47db774369a8a6c22885f8fd1b450904e7dea7a164dda6b83d1f8957d4e0da59"
+}

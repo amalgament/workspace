@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT p.id\n                    FROM support_full_access_entities($1, 'project') AS covered(id)\n                    JOIN \"Project\" p ON p.id = covered.id::text\n                    WHERE p.\"deletedAt\" IS NULL\n                        AND (NOT $2 OR p.\"userId\" != $1)\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "864e0830fc1d1e44ef9c6709fc97e748094f1fd7213843c27dcc156be03fe082"
+}

@@ -1,0 +1,423 @@
+import { syncLoginStorage } from '@core/util/cookies';
+import { createNoopCacheHost } from '@graphql-cache/host/noop-host';
+import { createRetirableCacheHost } from '@graphql-cache/host/retirable-host';
+import type { CacheHost } from '@graphql-cache/host/types';
+import {
+  beginCacheWriteSession,
+  captureCacheWriteSession,
+} from '@graphql-cache/session-writes';
+import { setEmailOutboxSession } from '@queries/email/outbox-session';
+import { notificationKeys } from '@queries/notification/keys';
+import { graphqlSoupKeys } from '@queries/soup/graphql/keys';
+import { isCancelledError, QueryClient } from '@tanstack/solid-query';
+import { ok } from 'neverthrow';
+import { createRoot } from 'solid-js';
+import { describe, expect, it, vi } from 'vitest';
+
+const { client, soup, brand } = vi.hoisted(() => ({
+  client: { current: undefined as QueryClient | undefined },
+  soup: { client: {}, host: undefined as CacheHost | undefined },
+  brand: { account: undefined as string | undefined },
+}));
+vi.mock('@core/constant/brand', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@core/constant/brand')>()),
+  accountOrigin: () => brand.account,
+}));
+vi.mock('@queries/client', () => ({
+  queryPersistence: {
+    clear: async () => {
+      client.current?.clear();
+    },
+  },
+  get queryClient() {
+    return client.current;
+  },
+}));
+vi.mock('@app/lib/analytics/analytics-context', () => ({
+  useAnalytics: () => ({ track: vi.fn(), reset: vi.fn() }),
+}));
+vi.mock('@ui', () => ({ confirmDialog: vi.fn(async () => false) }));
+vi.mock('@queries/email/local-drafts', () => ({
+  clearLocalDrafts: vi.fn(async () => {}),
+  flushLocalDrafts: vi.fn(async () => {}),
+  listLocalDrafts: vi.fn(async () => []),
+}));
+vi.mock('@queries/email/send-queue', () => ({
+  readEmailSendIntents: vi.fn(async () => []),
+  settledSendAttempt: () => ({ status: 'ACCEPTED' }),
+}));
+vi.mock('@queries/email/outbox-session', () => ({
+  setEmailOutboxSession: vi.fn(),
+}));
+vi.mock('@core/constant/servers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@core/constant/servers')>()),
+  SERVER_HOSTS: { 'auth-logout': 'https://auth.example.com/oauth2/logout' },
+}));
+vi.mock('@core/util/cookies', () => ({ syncLoginStorage: vi.fn() }));
+vi.mock('@graphql-cache/lifecycle', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('@graphql-cache/lifecycle')>();
+  return {
+    ...original,
+    clearRegisteredCaches: vi.fn(original.clearRegisteredCaches),
+  };
+});
+vi.mock('@service-storage/graphql-soup', () => ({
+  getGraphqlSoupClient: () => soup.client,
+  getGraphqlSoupCacheHost: () => soup.host,
+  recordGraphqlMutationQueueCleared: vi.fn(async () => {}),
+  setGraphqlSoupSessionActive: vi.fn(),
+}));
+vi.mock('@queries/auth/user-info', () => ({
+  authKeys: {
+    userInfo: { queryKey: ['auth', 'user-info'] },
+    aiBillingSummary: { queryKey: ['auth', 'ai-billing-summary'] },
+  },
+}));
+vi.mock('@queries/storage/document-cache', () => ({
+  clearDocumentQueryCache: vi.fn(),
+}));
+vi.mock('@service-auth/client', () => ({
+  authServiceClient: { logout: vi.fn() },
+}));
+vi.mock('./push-registration-lifecycle', () => ({
+  unregisterPushRegistrationsForLogout: vi.fn(async () => {}),
+}));
+
+import {
+  clearRegisteredCaches,
+  recordSessionCacheWrite,
+  registerCacheHost,
+  replaceCacheWriteSession,
+} from '@graphql-cache/lifecycle';
+import {
+  clearLocalDrafts,
+  flushLocalDrafts,
+  listLocalDrafts,
+} from '@queries/email/local-drafts';
+import { readEmailSendIntents } from '@queries/email/send-queue';
+import { authServiceClient } from '@service-auth/client';
+import { setGraphqlSoupSessionActive } from '@service-storage/graphql-soup';
+import { confirmDialog } from '@ui';
+import { explicitSignOutStarted } from './account-session';
+import { clearLocalAuthSession, useLogout } from './logout';
+
+describe('logout GraphQL session teardown', () => {
+  it('ends the GraphQL session only after the cache wipe', async () => {
+    client.current = new QueryClient();
+    const order: string[] = [];
+    vi.mocked(clearRegisteredCaches).mockImplementationOnce(
+      async (clearSession) => {
+        await clearSession?.(async () => {
+          order.push('wipe');
+        });
+      }
+    );
+    vi.mocked(setGraphqlSoupSessionActive).mockImplementationOnce(() => {
+      order.push('teardown');
+    });
+    await clearLocalAuthSession();
+    expect(order).toEqual(['wipe', 'teardown']);
+    expect(setGraphqlSoupSessionActive).toHaveBeenCalledWith(false);
+    client.current.clear();
+  });
+});
+
+describe('logout notification cache isolation', () => {
+  it('retires pending Done buckets and rotates the display-intent session', async () => {
+    const queryClient = new QueryClient();
+    client.current = queryClient;
+    const first = graphqlSoupKeys.pendingDone('alice', 'old-session').queryKey;
+    const second = graphqlSoupKeys.pendingDone('bob', 'older-session').queryKey;
+    queryClient.setQueryData(first, [{ entityId: 'shared' }]);
+    queryClient.setQueryData(second, [{ entityId: 'shared' }]);
+    queryClient.setQueryData(
+      graphqlSoupKeys.doneSession.queryKey,
+      'old-session'
+    );
+    await clearLocalAuthSession();
+    expect(clearLocalDrafts).toHaveBeenCalled();
+    expect(queryClient.getQueryData(first)).toBeUndefined();
+    expect(queryClient.getQueryData(second)).toBeUndefined();
+    expect(
+      queryClient.getQueryData(graphqlSoupKeys.doneSession.queryKey)
+    ).toEqual(expect.any(String));
+    expect(
+      queryClient.getQueryData(graphqlSoupKeys.doneSession.queryKey)
+    ).not.toBe('old-session');
+    queryClient.clear();
+  });
+
+  it('cancels an old in-flight snapshot even when its transport ignores abort', async () => {
+    const queryClient = new QueryClient();
+    client.current = queryClient;
+    const queryKey = notificationKeys.unsubscribes.queryKey;
+    let resolveTransport!: (value: { owner: string }) => void;
+    const transport = new Promise<{ owner: string }>((resolve) => {
+      resolveTransport = resolve;
+    });
+    const request = queryClient
+      .fetchQuery({ queryKey, queryFn: () => transport, retry: false })
+      .catch((error: unknown) => error);
+    expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('fetching');
+
+    await clearLocalAuthSession();
+    expect(isCancelledError(await request)).toBe(true);
+    expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+
+    queryClient.setQueryData(queryKey, { owner: 'bob' });
+    resolveTransport({ owner: 'alice' });
+    await transport;
+    await Promise.resolve();
+    expect(queryClient.getQueryData(queryKey)).toEqual({ owner: 'bob' });
+    queryClient.clear();
+  });
+
+  it('evicts account notification snapshots and preferences before another login', async () => {
+    const queryClient = new QueryClient();
+    client.current = queryClient;
+    const keys = [
+      notificationKeys.entity({ eventItemId: 'reminder-1' }).queryKey,
+      notificationKeys.unsubscribes.queryKey,
+      notificationKeys.preferences.queryKey,
+    ];
+    for (const key of keys) queryClient.setQueryData(key, { owner: 'alice' });
+    await clearLocalAuthSession();
+    for (const key of keys)
+      expect(queryClient.getQueryData(key)).toBeUndefined();
+    queryClient.clear();
+  });
+});
+
+describe('local draft logout warning', () => {
+  it('allows cancelling logout when drafts have unsynced changes', async () => {
+    vi.mocked(listLocalDrafts).mockResolvedValueOnce([
+      { status: 'failed' },
+    ] as Awaited<ReturnType<typeof listLocalDrafts>>);
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(confirmDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining('1 draft(s)'),
+        }),
+        expect.anything()
+      );
+      expect(authServiceClient.logout).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('warns about queued sends after their working copies have been retired', async () => {
+    vi.mocked(readEmailSendIntents).mockResolvedValueOnce([
+      { uuid: 'send' },
+    ] as Awaited<ReturnType<typeof readEmailSendIntents>>);
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(confirmDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining('signing out does not cancel them'),
+        }),
+        expect.anything()
+      );
+      expect(authServiceClient.logout).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('offers a warning and cancellation when local storage cannot be checked', async () => {
+    vi.mocked(flushLocalDrafts).mockRejectedValueOnce(
+      new Error('Disk unavailable')
+    );
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(confirmDialog).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          body: expect.stringContaining('could not be checked'),
+        }),
+        expect.anything()
+      );
+      expect(authServiceClient.logout).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+});
+
+it('keeps replacement contact writes closed until every logout wipe and teardown finishes', async () => {
+  client.current = new QueryClient();
+  await beginCacheWriteSession(async () => {}).ready;
+  let wiped!: () => void;
+  const cacheWiped = new Promise<void>((resolve) => {
+    wiped = resolve;
+  });
+  const host = {
+    ...createNoopCacheHost(),
+    disabled: false,
+    clear: async () => {
+      wiped();
+      return createNoopCacheHost().clear();
+    },
+  };
+  const unregister = registerCacheHost(host);
+  let release!: () => void;
+  const otherWipe = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(clearLocalDrafts).mockImplementationOnce(() => otherWipe);
+  const logout = clearLocalAuthSession();
+  await cacheWiped;
+  const replacement = replaceCacheWriteSession();
+  const capturedDuringLogout = captureCacheWriteSession();
+  const wrote = vi.fn(async () => {});
+  try {
+    await capturedDuringLogout.run(wrote);
+    expect(replacement.isCurrent()).toBe(false);
+    expect(wrote).not.toHaveBeenCalled();
+  } finally {
+    release();
+    await Promise.all([logout, replacement.ready]);
+    unregister();
+    client.current.clear();
+  }
+  expect(replacement.isCurrent()).toBe(true);
+  expect(capturedDuringLogout.isCurrent()).toBe(false);
+  await captureCacheWriteSession().run(wrote);
+  expect(wrote).toHaveBeenCalledOnce();
+});
+
+it('starts local and server sign-out while a write is held, and waits for physical cleanup before leaving the page', async () => {
+  client.current = new QueryClient();
+  await beginCacheWriteSession(async () => {}).ready;
+  const held = Promise.withResolvers<void>();
+  const writingStarted = Promise.withResolvers<void>();
+  const serverStarted = Promise.withResolvers<void>();
+  const localStarted = Promise.withResolvers<void>();
+  const stored = new Set<string>();
+  const order: string[] = [];
+  const inner = {
+    ...createNoopCacheHost(),
+    disabled: false,
+    writeQuery: async () => {
+      writingStarted.resolve();
+      await held.promise;
+      stored.add('GraphqlSoupCrmContact:old-contact');
+      order.push('write');
+      return createNoopCacheHost().writeQuery({ query: '', data: {} });
+    },
+    clear: async () => {
+      stored.clear();
+      order.push('clear');
+      return createNoopCacheHost().clear();
+    },
+    dispose: vi.fn(() => {
+      order.push('dispose');
+    }),
+  };
+  const host = createRetirableCacheHost(inner);
+  const unregister = registerCacheHost(host);
+  const writing = captureCacheWriteSession().run(async () => {
+    recordSessionCacheWrite(host, 'GraphqlSoupCrmContact:old-contact');
+    await host.writeQuery({ query: '', data: {} });
+  });
+  await writingStarted.promise;
+  vi.mocked(syncLoginStorage).mockImplementationOnce(() => {
+    // The real login-cookie effect retires its public host on false auth.
+    unregister();
+    host.dispose();
+    localStarted.resolve();
+  });
+  vi.mocked(authServiceClient.logout).mockImplementationOnce(async () => {
+    serverStarted.resolve();
+    return ok({});
+  });
+  // Sign-out ends by sending the page to the identity provider's logout URL.
+  const left = vi.fn((_url: string) => {
+    order.push('leave');
+  });
+  const location = {
+    set href(url: string) {
+      left(url);
+    },
+  };
+  vi.stubGlobal('window', { location });
+  const { logout, dispose } = createRoot((dispose) => ({
+    logout: useLogout(),
+    dispose,
+  }));
+  const ending = logout();
+  try {
+    await Promise.all([localStarted.promise, serverStarted.promise]);
+    expect(setEmailOutboxSession).toHaveBeenLastCalledWith(undefined);
+    expect(host.disabled).toBe(true);
+    expect(inner.dispose).not.toHaveBeenCalled();
+    expect(order).toEqual([]);
+    expect(left).not.toHaveBeenCalled();
+    const replacement = replaceCacheWriteSession();
+    expect(replacement.isCurrent()).toBe(false);
+    held.resolve();
+    await Promise.all([writing, ending, replacement.ready]);
+    expect(order).toEqual(['write', 'clear', 'dispose', 'leave']);
+    expect(left).toHaveBeenCalledWith('https://auth.example.com/oauth2/logout');
+    expect(stored.size).toBe(0);
+    expect(replacement.isCurrent()).toBe(true);
+  } finally {
+    held.resolve();
+    await Promise.allSettled([writing, ending]);
+    unregister();
+    dispose();
+    vi.mocked(authServiceClient.logout).mockClear();
+    vi.unstubAllGlobals();
+    client.current.clear();
+  }
+});
+
+describe('signing out through the account site', () => {
+  it('ends the workspace session, then posts to the account site sign-out instead of the workspace logout address', async () => {
+    client.current = new QueryClient();
+    brand.account = 'https://account.example.com';
+    sessionStorage.setItem(
+      'amalgament:platform-invite-resume',
+      JSON.stringify({ surface: 'team-members', email: 'a@b.c', role: 'owner', at: Date.now() })
+    );
+    vi.mocked(authServiceClient.logout).mockImplementationOnce(async () => ok({}));
+    const submitted: string[] = [];
+    const submit = vi
+      .spyOn(HTMLFormElement.prototype, 'submit')
+      .mockImplementation(function (this: HTMLFormElement) {
+        submitted.push(`${this.method} ${this.action}`);
+      });
+    const { logout, dispose } = createRoot((dispose) => ({
+      logout: useLogout(),
+      dispose,
+    }));
+    try {
+      await logout();
+      expect(authServiceClient.logout).toHaveBeenCalledOnce();
+      expect(explicitSignOutStarted()).toBe(true);
+      expect(submitted).toEqual(['post https://account.example.com/auth/sign-out']);
+      // An invitation kept for a fresh sign-in is forgotten with the session.
+      expect(sessionStorage.getItem('amalgament:platform-invite-resume')).toBeNull();
+    } finally {
+      brand.account = undefined;
+      submit.mockRestore();
+      dispose();
+      vi.mocked(authServiceClient.logout).mockClear();
+      document.body.innerHTML = '';
+      client.current.clear();
+    }
+  });
+});

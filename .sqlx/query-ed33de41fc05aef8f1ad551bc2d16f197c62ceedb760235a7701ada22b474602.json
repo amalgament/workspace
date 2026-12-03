@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action SET due_read_failed_at = $3\n            WHERE id = $1 AND claim_token = $2\n              AND (due_read_failed_at IS NULL OR due_read_failed_at <= $3::timestamptz - interval '1 hour')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ed33de41fc05aef8f1ad551bc2d16f197c62ceedb760235a7701ada22b474602"
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT app_slug AS \"app_slug!\", server_name AS \"server_name!\",\n                      disconnected_at AS \"disconnected_at!\"\n             FROM (\n                 SELECT DISTINCT ON (gone.app_slug)\n                        gone.app_slug, gone.server_name, gone.disconnected_at\n                 FROM one_time_disconnects gone\n                 WHERE gone.user_id = $1\n                   AND gone.disconnected_at > now() - interval '90 days'\n                   AND NOT EXISTS (\n                       SELECT 1 FROM pipedream_mcp_connections connection\n                       WHERE connection.user_id = gone.user_id\n                         AND connection.app_slug = gone.app_slug\n                   )\n                 ORDER BY gone.app_slug, gone.disconnected_at DESC\n             ) latest\n             ORDER BY disconnected_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "app_slug!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "server_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "disconnected_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "77c8fd5593ef10f28babce6507ac16f61f897635a86d87a2df8c3640e7975e21"
+}

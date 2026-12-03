@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT support_full_access_team($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "support_full_access_team",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "febbcee91702a6415c8db09670fe144335e1f0ee5d5acf036dafe5b6a00fbb6b"
+}

@@ -1,0 +1,19 @@
+{
+  "version": "01a1f4b6-b4a5-7667-abdf-2d443189e3dd",
+  "provider": "vercel",
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "effectiveAt": "2026-11-19T00:00:00Z",
+  "validUntil": "2027-02-19T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models/deepseek/deepseek-v4-pro-0813/endpoints",
+  "verifiedAt": "2026-11-19T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 1320000,
+    "outputPicoUsdPerToken": 3960000,
+    "cacheReadPicoUsdPerToken": 132000,
+    "cacheWritePicoUsdPerToken": 1320000,
+    "reasoningPicoUsdPerToken": 3960000
+  }
+}

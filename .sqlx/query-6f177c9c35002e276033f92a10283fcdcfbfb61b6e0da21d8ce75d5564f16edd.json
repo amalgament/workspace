@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE code_drafts SET state = 'merged' WHERE project_id = $1 AND branch = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f177c9c35002e276033f92a10283fcdcfbfb61b6e0da21d8ce75d5564f16edd"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE amalgament_agent_action SET settled_at = NOW()\n                WHERE id = $1 AND macro_user_id = $2\n                  AND settled_at IS NULL AND amalgament_charge_batch_id IS NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b999a8afb2d8c1ec982b1509ef69012d22b08381bbca8cb5f59e3d580bd7bcc3"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_runs\n             SET status = 'failed', error = 'the run stopped when its server restarted',\n                 finished_at = now()\n             WHERE status = 'running' AND created_at < $1\n             RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a65e341b7365ec40868a42570a15f4a3ab4c9af50dbadf616723d61232856c80"
+}

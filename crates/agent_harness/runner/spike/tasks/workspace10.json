@@ -1,0 +1,16 @@
+{
+  "about": "10 workspace questions on the synthetic 'Pinecrest Lending' fixture in Amalgament Test. Pass = the checker's value matches. `check` names the fixture fact the checker reads over MCP before the run, so the expected value is never hand-written.",
+  "fixture": "Pinecrest Lending (synthetic), reset from its snapshot before each run",
+  "tasks": [
+    {"id": "w01", "text": "How many loans close this month?", "check": "count of rows in the Loans database with close_date in the current month"},
+    {"id": "w02", "text": "Which of my routines run on weekends?", "check": "names of routines whose schedule includes SAT or SUN"},
+    {"id": "w03", "text": "What's connected to this workspace?", "check": "names of the connections the owner has connected"},
+    {"id": "w04", "text": "Who is the borrower on the Johnson file?", "check": "borrower field of the Loans row named Johnson"},
+    {"id": "w05", "text": "List my open tasks due this week.", "check": "titles of open tasks with due date in the current week"},
+    {"id": "w06", "text": "How many leads came in last month, by source?", "check": "group-by count of Leads rows created last month"},
+    {"id": "w07", "text": "What does the rate sheet document say the 30-year fixed rate is?", "check": "the 30-year rate written in the Rate Sheet document"},
+    {"id": "w08", "text": "Which team members are on this workspace?", "check": "display names of team members"},
+    {"id": "w09", "text": "What stage is the Garcia deal in?", "check": "pipeline stage of the CRM entry named Garcia"},
+    {"id": "w10", "text": "Summarize the intake doc in two sentences and name the loan type it mentions.", "check": "the loan type named in the Intake document"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_runs SET connection_calls = connection_calls + 1 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "083b441787e0dcb6abd509a5e7839e6bdc09c22bbeea96ad6968a3c30fc36616"
+}

@@ -1,0 +1,73 @@
+#![recursion_limit = "256"]
+mod api;
+mod config;
+mod domain;
+mod outbound;
+
+use std::sync::Arc;
+
+use anyhow::Context;
+use config::Config;
+use macro_auth::middleware::decode_jwt::JwtValidationArgs;
+use macro_authorization::{
+    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
+    MacroAuthorizationState,
+};
+use macro_entrypoint::MacroEntrypoint;
+use remote_env_var::SecretManager;
+
+/// Secrets this service needs (`JWT_SECRET_KEY`, `MACRO_API_TOKEN_PUBLIC_KEY`)
+/// arrive in the environment as values, already resolved by whoever starts
+/// it, so it holds no AWS credentials. It fetches user-supplied URLs, and a
+/// flaw there must not reach a cloud role (infra/amalgament/imds-guard.sh).
+/// The "secret name" this resolves is therefore the secret itself.
+struct ResolvedEnvSecrets;
+
+impl SecretManager for ResolvedEnvSecrets {
+    type Err = std::convert::Infallible;
+
+    async fn get_secret_value<T: AsRef<str> + Send>(
+        &self,
+        value: T,
+    ) -> Result<Arc<str>, Self::Err> {
+        Ok(Arc::from(value.as_ref()))
+    }
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    MacroEntrypoint::default().init();
+
+    let config = Config::from_env().context("expected to be able to generate config")?;
+
+    tracing::trace!("initialized config");
+
+    let jwt_args =
+        JwtValidationArgs::new_with_secret_manager(config.environment, &ResolvedEnvSecrets).await?;
+    let authorization_service = MacroAuthorizationServiceImpl::new(
+        MacroAuthJwtValidator::new(jwt_args.clone()),
+        InternalAuthConfig {
+            api_key: config.internal_api_key.to_string(),
+            default_user_id: None,
+        },
+        macro_authorization::NoBotAuthorizer,
+        macro_authorization::NoUserApiKeyAuthorizer,
+    );
+    let authorization_state = MacroAuthorizationState::new(Arc::new(authorization_service));
+
+    let http_client = api::proxy::build_http_client().context("failed to build http client")?;
+
+    let state = api::context::ApiContext {
+        authorization_state,
+        environment: config.environment,
+        logo_service: domain::LogoService::new(outbound::FaviconProvider(
+            outbound::remote_image::build_http_client()
+                .context("failed to build favicon client")?,
+        )),
+        http_client,
+        jwt_validation_args: jwt_args,
+    };
+
+    api::setup_and_serve(state, config.port).await?;
+    Ok(())
+}

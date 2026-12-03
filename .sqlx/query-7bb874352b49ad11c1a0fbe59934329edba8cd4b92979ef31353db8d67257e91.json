@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_stretch SET settled_at = now(), charged_minor = $2\n               WHERE run_id = $1 AND settled_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7bb874352b49ad11c1a0fbe59934329edba8cd4b92979ef31353db8d67257e91"
+}

@@ -1,0 +1,545 @@
+import {
+  type PriorityCollapser,
+  useRegisterPriorityCollapseItem,
+} from '@app/components/priority-collapse/createPriorityCollapser';
+import {
+  createPriorityCollapseController,
+  PriorityCollapseOverflowSensor,
+} from '@app/components/priority-collapse/PriorityCollapseOverflowSensor';
+import { ViewShell } from '@app/components/view-shell';
+import { AccountManagerRequestButton } from '@app/features/account-manager/account-manager-request-button';
+import {
+  DmWorkPanel,
+  DmWorkProvider,
+  DmWorkToggle,
+} from '@app/features/agent-work/views/dm-work';
+import { TeamAgentDmStatusChip } from '@app/features/settings/views/team-agent-dm-status';
+import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { TraceFlow } from '@app/observability/flow';
+import { ChannelAttachmentsTab } from '@channel/Attachments/ChannelAttachmentsTab';
+import { useChannelBotManagement } from '@channel/Bots/use-channel-bot-management';
+import { useCallContextOptional } from '@channel/Call/CallContext';
+import { CallEventSync } from '@channel/Call/CallEventSync';
+import { ChannelCallAutoJoin } from '@channel/Call/ChannelCallAutoJoin';
+import { ChannelCallButton } from '@channel/Call/ChannelCallButton';
+import { ChannelCallTab } from '@channel/Call/ChannelCallTab';
+import type { CallJoinIntent } from '@channel/Call/call-lifecycle';
+import { useCall } from '@channel/Call/use-call';
+import { ChannelCallsTab } from '@channel/Calls/ChannelCallsTab';
+import { ChannelInviteButton } from '@channel/channel-invite-button';
+import { ChannelTitleIcon } from '@channel/components/ChannelTopIcon';
+import { DebugSuspense } from '@channel/DebugSuspense';
+import { ChannelParticipantsTab } from '@channel/Participants/ChannelParticipantsTab';
+import { useGlobalBlockOrchestrator } from '@components/app/GlobalAppState';
+import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
+import {
+  useSplitDisplayName,
+  useSplitPanelOrThrow,
+} from '@components/app/split-layout/layoutUtils';
+import { ENABLE_CALLS } from '@core/constant/featureFlags';
+import {
+  useChannel,
+  useChannelCanCall,
+  useChannelName,
+  useChannelType,
+} from '@core/context/channels';
+import { isMobile } from '@core/mobile/isMobile';
+import { createMethodRegistration } from '@core/orchestrator';
+import { lazyNamed } from '@core/util/lazyNamed';
+import { ChannelType } from '@service-storage/generated/schemas/channelType';
+import { Tabs } from '@ui';
+import {
+  type Accessor,
+  children,
+  createComputed,
+  createSignal,
+  type JSX,
+  Match,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from 'solid-js';
+import {
+  ActiveCallHeader,
+  JoinableCallStatus,
+} from '../Call/views/ActiveCallHeader';
+import { ChannelLoading } from './ChannelLoading';
+import {
+  ChannelMessages,
+  ChannelSurface,
+  type ChannelTargetRequest,
+} from './ChannelSurface';
+import { ChannelTabProvider, useChannelTab } from './ChannelTabContext';
+import { ChannelLiveIndicators } from './ChannelTopBarLiveIndicators';
+import { withChannelTabIcons } from './channel-tab-icons';
+import { type ChannelTabId, DEFAULT_CHANNEL_TAB } from './channel-tabs';
+import {
+  isOpenCallTabRequested,
+  parseCallJoinIntent,
+  toChannelTargetRequest,
+  URL_PARAMS,
+} from './link';
+import { useChannelTabItems } from './use-channel-tab-items';
+
+export type ChannelDetailContext = {
+  channelId: string;
+  name: Accessor<string>;
+};
+
+export type ChannelDetailProps = {
+  channelId: string;
+  /**
+   * Navigation target, compared by value: a changed value re-navigates, a
+   * re-derived equal value does not. A host that needs identity-request
+   * semantics (re-issuing the same target navigates again) should compose
+   * ChannelSurface directly.
+   */
+  target?: ChannelTargetRequest;
+  /** Re-aim the current target without remounting the channel. */
+  navigationRequest?: number | string;
+  /** Name shown until the channel loads. */
+  fallbackName?: string;
+  /** Whether the composer grabs focus on mount. Defaults to false. */
+  autofocus?: boolean;
+  /** Focus the composer each time this changes after mount. */
+  composerFocusRequest?: number;
+  /**
+   * Esc on the message list (the composer's Esc lands there) hands focus back
+   * to the list this conversation was opened from. Returns whether it did.
+   */
+  onEscapeToList?: () => boolean;
+  /** Render the host's header and register any host-specific breadcrumbs. */
+  children: (context: ChannelDetailContext) => JSX.Element;
+};
+
+type ChannelDetailHeaderProps = {
+  channelId: string;
+  fallbackName?: string;
+};
+
+export function ChannelDetailTitle(props: ChannelDetailHeaderProps) {
+  const channelName = useChannelName(props.channelId, props.fallbackName);
+
+  return (
+    <div class="ph-no-capture flex min-w-0 shrink items-center gap-2">
+      <ChannelTitleIcon channelId={props.channelId} />
+      <span class="truncate text-sm font-semibold">
+        {channelName() ?? 'New Channel'}
+      </span>
+    </div>
+  );
+}
+
+// Every channel host composes the top bar, so the menu's entity-action graph
+// is a chunk of its own rather than weight in each of them.
+const ChannelTitleMenu = lazyNamed(
+  () => import('./ChannelTitleMenu'),
+  'ChannelTitleMenu'
+);
+
+/**
+ * The channel's tab strip. Given the top bar's `collapser`, the strip
+ * registers as its first item to give up space, dropping text labels for
+ * icons when the bar overflows and taking them back as room returns.
+ */
+export function ChannelDetailTabs(props: {
+  channelId: string;
+  collapser?: PriorityCollapser;
+}) {
+  const { activeTab, setActiveTab } = useChannelTab();
+  const tabs = useChannelTabItems(props.channelId);
+  const isCollapsed = props.collapser
+    ? useRegisterPriorityCollapseItem(props.collapser, {
+        id: 'channel-tabs',
+        priority: 1,
+      })
+    : () => false;
+
+  return (
+    <Tabs
+      aria-label="Channel sections"
+      size="sm"
+      touch="inset"
+      class="shrink-0"
+      options={isCollapsed() ? withChannelTabIcons(tabs()) : tabs()}
+      iconOnly={isCollapsed()}
+      value={activeTab()}
+      onChange={setActiveTab}
+    />
+  );
+}
+
+export function ChannelDetailActions(props: ChannelDetailHeaderProps) {
+  const channel = useChannel(props.channelId);
+  const channelName = useChannelName(props.channelId, props.fallbackName);
+  const channelType = useChannelType(props.channelId);
+  const call = useCall(() => props.channelId);
+  const { activeTab } = useChannelTab();
+
+  return (
+    <div class="header-actions ml-auto flex shrink-0 items-center gap-2 touch:gap-1">
+      <Show when={channelType() === ChannelType.direct_message}>
+        <DebugSuspense name="ChannelDetail.agent-status">
+          <TeamAgentDmStatusChip channelId={props.channelId} />
+        </DebugSuspense>
+      </Show>
+      <Show when={activeTab() !== 'call'}>
+        <DmWorkToggle />
+      </Show>
+      <DebugSuspense name="ChannelDetail.live-indicators">
+        <ChannelLiveIndicators channelId={props.channelId} />
+      </DebugSuspense>
+      <Show when={call.isInThisChannel()}>
+        <DebugSuspense name="ChannelDetail.active-call">
+          <ActiveCallHeader
+            channelId={props.channelId}
+            link={activeTab() === 'call'}
+          />
+        </DebugSuspense>
+      </Show>
+      <Show
+        when={!call.isInThisChannel() && ENABLE_CALLS && !channel()?.agent_dm}
+      >
+        <DebugSuspense name="ChannelDetail.joinable-call">
+          <JoinableCallStatus channelId={props.channelId} />
+        </DebugSuspense>
+      </Show>
+      <HeaderActionGroup label="Conversation actions">
+        <Show
+          when={ENABLE_CALLS && !channel()?.agent_dm && !call.isInThisChannel()}
+        >
+          <DebugSuspense name="ChannelDetail.call-button">
+            <ChannelCallButton grouped channelId={props.channelId} />
+          </DebugSuspense>
+        </Show>
+      </HeaderActionGroup>
+      <Show when={channelType() === ChannelType.direct_message}>
+        <DebugSuspense name="ChannelDetail.account-manager">
+          <AccountManagerRequestButton channelId={props.channelId} />
+        </DebugSuspense>
+      </Show>
+      <Show
+        when={!isMobile() || activeTab() !== 'call' || !call.isInThisChannel()}
+      >
+        <DebugSuspense name="ChannelDetail.invite">
+          <ChannelInviteButton
+            channelId={props.channelId}
+            channelName={channelName() ?? 'New Channel'}
+            channelType={channelType()}
+          />
+        </DebugSuspense>
+      </Show>
+    </div>
+  );
+}
+
+/**
+ * Channel top bar: leading content and tabs share one priority-collapse row
+ * so a narrow pane shrinks the tabs to icons before the title truncates.
+ * `leading` replaces the default title (a host's breadcrumbs, say); the title
+ * menu, tabs, and actions are the bar's own, identical for every host.
+ */
+export function ChannelDetailTopBar(
+  props: ChannelDetailHeaderProps & { leading?: JSX.Element }
+) {
+  const collapse = createPriorityCollapseController();
+
+  return (
+    <ViewShell.TopBar
+      ref={collapse.setRow}
+      class="@container/channel-header gap-3 py-0"
+    >
+      {/* Reserve room for the tab outline inside the clipped, measured region. */}
+      <PriorityCollapseOverflowSensor
+        controller={collapse}
+        truncateAsLastResort
+        class="relative h-full min-w-0 shrink overflow-hidden"
+        contentClass="flex h-full items-center gap-3 not-touch:pr-1"
+      >
+        <div class="flex min-w-0 shrink items-center gap-1">
+          <DebugSuspense name="ChannelDetail.title">
+            <Show
+              when={props.leading}
+              fallback={
+                <ChannelDetailTitle
+                  channelId={props.channelId}
+                  fallbackName={props.fallbackName}
+                />
+              }
+            >
+              {props.leading}
+            </Show>
+          </DebugSuspense>
+          <DebugSuspense name="ChannelDetail.title-menu">
+            <ChannelTitleMenu channelId={props.channelId} />
+          </DebugSuspense>
+        </div>
+        <DebugSuspense name="ChannelDetail.tab-strip">
+          <ChannelDetailTabs
+            channelId={props.channelId}
+            collapser={collapse.collapser}
+          />
+        </DebugSuspense>
+      </PriorityCollapseOverflowSensor>
+      <DebugSuspense name="ChannelDetail.actions">
+        <ChannelDetailActions
+          channelId={props.channelId}
+          fallbackName={props.fallbackName}
+        />
+      </DebugSuspense>
+    </ViewShell.TopBar>
+  );
+}
+
+function ChannelDetailHeader(props: {
+  render: ChannelDetailProps['children'];
+  context: ChannelDetailContext;
+}) {
+  const resolved = children(() => props.render(props.context));
+  return <>{resolved()}</>;
+}
+
+function ChannelDetailContent(props: ChannelDetailProps) {
+  const panel = useSplitPanelOrThrow();
+  const orchestrator = useGlobalBlockOrchestrator();
+  const channelId = props.channelId;
+  const conversationChannel = useChannel(channelId);
+  const canCall = useChannelCanCall(channelId);
+  const conversationType = useChannelType(channelId);
+  const channelName = useChannelName(channelId, props.fallbackName);
+  useSplitDisplayName(() => channelName() ?? 'New Channel');
+  const analytics = useAnalytics();
+  // Keyed by channel id, so this counts one open per channel shown.
+  onMount(() => {
+    analytics.pageView('channel');
+    analytics.track('open_entity', {
+      entityType: 'channel',
+      entityId: channelId,
+    });
+  });
+
+  const requestFromTarget = (
+    target: ChannelTargetRequest | undefined
+  ): ChannelTargetRequest | undefined => (target ? { ...target } : undefined);
+
+  const targetKey = () => {
+    const target = props.target;
+    const location = !target
+      ? ''
+      : target.kind === 'latest'
+        ? 'latest'
+        : `${target.messageId}:${target.threadId ?? ''}`;
+    return `${location}:${props.navigationRequest ?? 0}`;
+  };
+
+  // The surface navigates on a fresh request object. The host's `target` is
+  // value-semantic, so it only produces one when its value changes; a mention
+  // chip or notification arriving through the block handle always does.
+  let lastTargetKey = targetKey();
+  const [targetRequest, setTargetRequest] = createSignal<
+    ChannelTargetRequest | undefined
+  >(requestFromTarget(props.target));
+
+  createComputed(() => {
+    const key = targetKey();
+    if (key === lastTargetKey) return;
+    lastTargetKey = key;
+    setTargetRequest(requestFromTarget(props.target));
+  });
+
+  const callCtx = useCallContextOptional();
+  // A channel that owns this client's active call opens on the Call tab, so
+  // selecting it never hides the live call — the block adapter's rule.
+  const hasActiveCallHere = !!(
+    callCtx?.isInCall() && callCtx.activeChannelId() === channelId
+  );
+  const [activeTab, setActiveTabInternal] = createSignal<ChannelTabId>(
+    hasActiveCallHere ? 'call' : DEFAULT_CHANNEL_TAB
+  );
+  const setActiveTab = (tab: ChannelTabId) => {
+    setActiveTabInternal(
+      conversationChannel()?.agent_dm &&
+        ['call', 'calls', 'participants'].includes(tab)
+        ? DEFAULT_CHANNEL_TAB
+        : tab
+    );
+  };
+  createComputed(() => {
+    if (
+      conversationChannel()?.agent_dm &&
+      ['call', 'calls', 'participants'].includes(activeTab())
+    )
+      setActiveTabInternal(DEFAULT_CHANNEL_TAB);
+  });
+  const [pendingJoinCall, setPendingJoinCall] = createSignal<CallJoinIntent>();
+
+  // A new target within the already-mounted channel (a notification jump)
+  // must land on the messages pane, whichever tab is open.
+  createComputed(
+    on(
+      targetRequest,
+      (request) => {
+        if (request) setActiveTab(DEFAULT_CHANNEL_TAB);
+      },
+      { defer: true }
+    )
+  );
+
+  // Mention chips, notifications, and call deep links aim an open channel
+  // through its block handle; without one the click only activates the view.
+  createComputed(() => {
+    const handle = orchestrator.registerBlockHandle('channel', channelId);
+    createMethodRegistration(() => handle, {
+      goToLocationFromParams: async (params: Record<string, unknown>) => {
+        // Store any message target first: a request that also opens the call
+        // tab leaves it waiting for whenever the user returns to Messages.
+        const request = toChannelTargetRequest(params);
+        if (request) setTargetRequest(request);
+
+        if (isOpenCallTabRequested(params[URL_PARAMS.openCallTab])) {
+          setActiveTab('call');
+          return;
+        }
+
+        const intent = parseCallJoinIntent(params[URL_PARAMS.joinCall]);
+        if (intent) {
+          setActiveTab('call');
+          setPendingJoinCall(intent);
+        }
+      },
+      goToLatest: async () => {
+        setTargetRequest({ kind: 'latest' });
+      },
+    });
+  });
+
+  // CallContext: which channel has the Call tab selected (for isCallPage(), etc.).
+  createComputed(() =>
+    callCtx?.syncCallPageTab(channelId, activeTab() === 'call')
+  );
+  onCleanup(() => callCtx?.syncCallPageTab(channelId, false));
+
+  const botManagement = useChannelBotManagement({
+    channelId,
+    hotkeyScopeId: panel.splitHotkeyScope,
+    openParticipants: () => setActiveTab('participants'),
+  });
+
+  return (
+    <ChannelSurface channelId={channelId} targetRequest={targetRequest()}>
+      <DebugSuspense name="ChannelDetail.call-event-sync">
+        <CallEventSync />
+      </DebugSuspense>
+      <ChannelTabProvider activeTab={activeTab} setActiveTab={setActiveTab}>
+        <DebugSuspense name="ChannelDetail.auto-join">
+          <ChannelCallAutoJoin
+            canCall={canCall}
+            channelId={channelId}
+            pendingJoinCall={pendingJoinCall}
+            onHandled={() => setPendingJoinCall(undefined)}
+          />
+        </DebugSuspense>
+        <DmWorkProvider
+          isDirectMessage={conversationType() === 'direct_message'}
+          participantIds={
+            conversationChannel()?.participants.map(
+              (participant) => participant.user_id
+            ) ?? []
+          }
+        >
+          <div class="flex size-full min-h-0 flex-col">
+            <DebugSuspense name="ChannelDetail.header">
+              <ChannelDetailHeader
+                render={props.children}
+                context={{
+                  channelId,
+                  name: () => channelName() ?? 'New Channel',
+                }}
+              />
+            </DebugSuspense>
+            <div
+              class="relative flex min-h-0 flex-1 flex-col px-2"
+              data-channel-tab-content
+            >
+              <DmWorkPanel />
+              <Switch>
+                <Match when={activeTab() === 'messages'}>
+                  <DebugSuspense
+                    name="ChannelDetail.messages"
+                    fallback={<ChannelLoading />}
+                  >
+                    <TraceFlow name="channel.messages.view">
+                      <ChannelMessages
+                        autofocus={props.autofocus ?? false}
+                        composerFocusRequest={props.composerFocusRequest}
+                        onEscapeToList={props.onEscapeToList}
+                      />
+                    </TraceFlow>
+                  </DebugSuspense>
+                </Match>
+                <Match when={activeTab() === 'attachments'}>
+                  <DebugSuspense name="ChannelDetail.attachments">
+                    <TraceFlow name="channel.attachments.view">
+                      <ChannelAttachmentsTab channelId={channelId} />
+                    </TraceFlow>
+                  </DebugSuspense>
+                </Match>
+                <Match when={activeTab() === 'calls' && ENABLE_CALLS}>
+                  <DebugSuspense name="ChannelDetail.calls">
+                    <TraceFlow name="channel.calls.view">
+                      <ChannelCallsTab channelId={channelId} />
+                    </TraceFlow>
+                  </DebugSuspense>
+                </Match>
+                <Match when={activeTab() === 'participants'}>
+                  <DebugSuspense name="ChannelDetail.participants">
+                    <TraceFlow name="channel.participants.view">
+                      <ChannelParticipantsTab
+                        channelId={channelId}
+                        botManagementEnabled={botManagement.enabled()}
+                        onCreateBot={botManagement.openCreateBot}
+                        inviteBotFocusRequest={botManagement.inviteFocusRequest()}
+                        onOpenBot={botManagement.openBot}
+                      />
+                    </TraceFlow>
+                  </DebugSuspense>
+                </Match>
+                <Match when={activeTab() === 'call'}>
+                  <DebugSuspense name="ChannelDetail.call">
+                    <TraceFlow name="channel.call.view">
+                      <ChannelCallTab
+                        channelId={channelId}
+                        pendingJoin={() => !!pendingJoinCall()}
+                      />
+                    </TraceFlow>
+                  </DebugSuspense>
+                </Match>
+              </Switch>
+            </div>
+          </div>
+        </DmWorkProvider>
+      </ChannelTabProvider>
+    </ChannelSurface>
+  );
+}
+
+/**
+ * Channel body and per-channel tab state. Hosts compose the top bar from the
+ * exported header parts through the children callback.
+ *
+ * Keys its content by channel id so switching channels remounts the timeline.
+ * Hosts pass a reactive `channelId` and never key their own render.
+ */
+export function ChannelDetail(props: ChannelDetailProps) {
+  return (
+    <Show when={props.channelId} keyed>
+      {(channelId) => (
+        <DebugSuspense name="ChannelDetail.root">
+          <ChannelDetailContent {...props} channelId={channelId} />
+        </DebugSuspense>
+      )}
+    </Show>
+  );
+}

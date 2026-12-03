@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT macro_user_id FROM amalgament_staff_seat WHERE platform_user_id = $1 AND platform_org_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "macro_user_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d58022ff4bb4ca0acfa8f8ce49bf6f49e073dff1fe7f6d03209f539869c77aed"
+}

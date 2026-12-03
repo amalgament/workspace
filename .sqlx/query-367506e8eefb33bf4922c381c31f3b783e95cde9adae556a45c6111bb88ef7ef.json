@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE code_projects SET deleted_at = now(), purge_after = now() + interval '30 days', updated_at = now() WHERE team_id = $1 AND id = $2 AND deleted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "367506e8eefb33bf4922c381c31f3b783e95cde9adae556a45c6111bb88ef7ef"
+}

@@ -1,0 +1,84 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT run_id, list_id, team_id, action, status, added, duplicates, calls, stopped,\n                      started_at, finished_at\n               FROM prospecting_runs\n               WHERE team_id = $1 AND ($2::uuid IS NULL OR list_id = $2)\n               ORDER BY started_at DESC\n               LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "list_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "action",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "added",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "duplicates",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "calls",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "stopped",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "062141388c7e5632717a4872bdab5de4a14e85a0d6c9b86eddae409dcf13a66d"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT run_id FROM worker_webhook_deliveries\n                 WHERE webhook_id = $1 AND idempotency_key = $2 AND claims_key",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "96e0bfdfd354b0a1e09c579d56fdbc7f1fa65eac053a54c5b8d703eea81eb691"
+}

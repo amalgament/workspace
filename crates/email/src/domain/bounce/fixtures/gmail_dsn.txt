@@ -1,0 +1,15 @@
+** Address not found **
+
+Your message wasn't delivered to lead@example.com because the address couldn't be found, or is unable to receive mail.
+
+Learn more here: https://support.google.com/mail/?p=NoSuchUser
+
+The response was:
+
+550 5.1.1 The email account that you tried to reach does not exist. Please try double-checking the recipient's email address for typos or unnecessary spaces. For more information, go to https://support.google.com/mail/?p=NoSuchUser a1b2c3 - gsmtp
+
+----- Original message -----
+
+From: Loan Officer <loan.officer@sender.example.org>
+To: lead@example.com, other@example.com
+Subject: Your rate quote

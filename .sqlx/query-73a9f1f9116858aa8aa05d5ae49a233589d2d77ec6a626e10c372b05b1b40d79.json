@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_sync_policy SET last_manual_at = now(), next_poll_at = now(),\n            manual_refreshes = CASE\n                WHEN manual_refresh_day IS NOT DISTINCT FROM (now() AT TIME ZONE 'utc')::date\n                THEN manual_refreshes + 1 ELSE 1 END,\n            manual_refresh_day = (now() AT TIME ZONE 'utc')::date,\n            cadence_checked_at = CASE\n                WHEN cadence_checked_at <= now() - make_interval(secs => $2) THEN NULL\n                ELSE cadence_checked_at END\n        WHERE link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73a9f1f9116858aa8aa05d5ae49a233589d2d77ec6a626e10c372b05b1b40d79"
+}

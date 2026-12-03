@@ -1,0 +1,23 @@
+[package]
+edition = "2024"
+name = "ai_model_catalog"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+macro_tower_layers = { path = "../macro_tower_layers" }
+nom = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+rootcause = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+macro_db_migrator = { path = "../macro_db_migrator" }
+wiremock = { workspace = true }

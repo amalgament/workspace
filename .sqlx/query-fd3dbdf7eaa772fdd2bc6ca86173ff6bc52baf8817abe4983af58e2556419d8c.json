@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE held_action SET status = 'expired' WHERE user_id = $1 AND fingerprint = $2 AND status IN ('pending', 'approved', 'declined') AND expires_at <= $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd3dbdf7eaa772fdd2bc6ca86173ff6bc52baf8817abe4983af58e2556419d8c"
+}

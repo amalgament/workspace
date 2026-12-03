@@ -1,0 +1,60 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT dnd.address_kind, dnd.address, dnd.channel, dnd.state, dnd.source,\n                    dnd.contact_id, dnd.updated_at\n             FROM crm_contact_dnd dnd\n             JOIN UNNEST($2::text[], $3::text[]) AS wanted (kind, address)\n               ON wanted.kind = dnd.address_kind AND wanted.address = dnd.address\n             WHERE dnd.team_id = $1\n             ORDER BY dnd.address, dnd.channel",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "address_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "channel",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "source",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "contact_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "1dd303b983d77c168e2049e90900ef40fbfab406e786574eaf04c04b26c6054e"
+}

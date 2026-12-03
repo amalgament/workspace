@@ -1,0 +1,26 @@
+# The sandbox egress site, layered on compose.yml only when settings
+# `egress_host` is set (setup-host.sh adds `-f compose.egress.yml`; never by
+# hand). See egress.Caddyfile and docs/amalgament-sandbox-egress.md.
+#
+# The edge's ports are replaced, not added to: published on every address,
+# the app site would answer on the egress address too, and a sandbox allowed
+# that address could reach the workspace. So the app and login sites publish
+# on the host's own private address, and the egress address carries exactly
+# one port, 443, to the edge's 8443, where only the egress site listens.
+# No UDP on the egress address: no HTTP/3 there.
+#
+# The three values come from `generate.py egress` (settings), which refuses an
+# egress host equal to the app, login or platform host and two equal
+# addresses. Each `:?` stops compose if one is missing.
+# `!override` needs Docker Compose 2.24.4 or later; setup-host.sh checks it.
+services:
+  edge:
+    ports: !override
+      - "${AMALGAMENT_APP_ADDRESS:?}:80:80"
+      - "${AMALGAMENT_APP_ADDRESS:?}:443:443"
+      - "${AMALGAMENT_APP_ADDRESS:?}:443:443/udp"
+      - "${AMALGAMENT_EGRESS_ADDRESS:?}:443:8443"
+    environment:
+      AMALGAMENT_EGRESS_SITE: ${AMALGAMENT_EGRESS_SITE:?}
+    volumes:
+      - ./egress.Caddyfile:/etc/caddy/sites/egress.Caddyfile:ro

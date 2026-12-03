@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT record_type, table_id, database_id, primary_column_id\n           FROM crm_pipeline_entities WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "record_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "table_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "primary_column_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "08ff238c5165143804fa81f2d2db598e15c3beb4282edf68a4bf45bf43901b95"
+}

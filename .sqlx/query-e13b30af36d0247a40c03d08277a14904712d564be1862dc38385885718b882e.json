@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(CASE b.state WHEN 'finished' THEN b.cost_micros\n                                                WHEN 'unsent' THEN 0\n                                                ELSE b.max_cost_micros END), 0)::BIGINT AS \"spent!\"\n               FROM research_run r JOIN research_batch b ON b.run_id = r.run_id\n               WHERE r.team_id = $1\n                 AND r.opened_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "spent!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e13b30af36d0247a40c03d08277a14904712d564be1862dc38385885718b882e"
+}

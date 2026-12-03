@@ -1,0 +1,59 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": [
+    "anthropic"
+  ],
+  "model": "anthropic/claude-sonnet-5",
+  "provider": {
+    "anthropic": {
+      "options": {
+        "baseURL": "{env:ANTHROPIC_BASE_URL}"
+      },
+      "whitelist": [
+        "claude-opus-5",
+        "claude-sonnet-5",
+        "claude-haiku-4-5"
+      ],
+      "models": {
+        "claude-opus-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        },
+        "claude-sonnet-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        },
+        "claude-haiku-4-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        }
+      }
+    }
+  },
+  "instructions": [
+    "/etc/macro-agent/SYSTEM.md"
+  ],
+  "permission": {
+    "*": "allow",
+    "external_directory": "deny"
+  },
+  "compaction": {
+    "auto": true,
+    "prune": true,
+    "reserved": 30000
+  },
+  "agent": {
+    "compaction": {
+      "prompt": "You summarize a coding agent's conversation so it can continue the same task with no other memory of it. Follow the template the user message gives. In Objective, keep the person's request in their own words, including every requirement and constraint they stated. In Important Details, keep the plan and every decision with its reason, and every exact identifier the work depends on: code project ids, draft branch names, app ids and versions, database, table, column and option ids, worker ids, document ids and file paths. In Work State, say what is saved to the workspace (code project main or a draft, apps) and what exists only in the sandbox and is not saved yet. In Next Move, make the first step: re-read .amalgament/task.md and the project's AGENTS.md, then continue. Never drop an identifier or a requirement to save space; drop chatter, tool output already acted on, and dead ends instead."
+    }
+  }
+}

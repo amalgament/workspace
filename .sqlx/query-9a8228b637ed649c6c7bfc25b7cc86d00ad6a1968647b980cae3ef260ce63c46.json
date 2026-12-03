@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT c.client_id, c.client_name, p.client_redirect_uri\n            FROM mcp_oauth_pending_authorizations AS p\n            JOIN mcp_oauth_clients AS c ON c.client_id = p.client_id\n            WHERE p.session_id = $1 AND p.expires_at > NOW() AND c.expires_at > NOW()\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "client_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "client_redirect_uri",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9a8228b637ed649c6c7bfc25b7cc86d00ad6a1968647b980cae3ef260ce63c46"
+}

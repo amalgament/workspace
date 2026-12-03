@@ -1,0 +1,82 @@
+[package]
+edition = "2024"
+name = "workspace_workers"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# AI tools to create, read, edit and run workers.
+ai_tools = [
+  "dep:ai_toolset",
+  "dep:anyhow",
+  "dep:schemars",
+  "workspace_apps/ai_tools",
+]
+# Axum HTTP router.
+inbound = [
+  "dep:axum",
+  "dep:macro_authorization",
+  "dep:utoipa",
+  "entity_access/inbound",
+  "workspace_apps/inbound",
+]
+# Postgres persistence.
+postgres = ["dep:entity_access_db_utils", "dep:sqlx"]
+# Worker runs in code execution's Deno sandbox.
+sandbox = ["dep:code_execution"]
+# Run tokens signed with a per-process key.
+tokens = ["dep:jsonwebtoken"]
+
+[dependencies]
+agent_correlation = { path = "../agent_correlation" }
+bot_id = { path = "../bot_id" }
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true }
+base64 = { workspace = true }
+axum = { workspace = true, optional = true }
+chrono = { workspace = true, features = ["serde"] }
+code_execution = { path = "../code_execution", optional = true }
+crm = { path = "../crm", default-features = false, features = ["dnd"] }
+custom_connections = { path = "../custom_connections" }
+entity_access = { path = "../entity_access", default-features = false, features = ["ports"] }
+entity_access_db_utils = { path = "../entity_access_db_utils", optional = true }
+jsonwebtoken = { workspace = true, optional = true }
+macro_authorization = { path = "../macro_authorization", optional = true, default-features = false, features = ["axum"] }
+macro_user_id = { path = "../macro_user_id" }
+model-entity = { path = "../model-entity" }
+models_databases = { path = "../models_databases" }
+rand = { workspace = true }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, optional = true }
+strum = { workspace = true, features = ["derive"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }
+zeroize = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace_apps = { path = "../workspace_apps" }
+
+[dev-dependencies]
+custom_connections = { path = "../custom_connections", features = ["postgres"] }
+hex = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+bot_id = { path = "../bot_id", features = ["test-utils"] }
+futures = { workspace = true }
+entity_access = { path = "../entity_access", default-features = false, features = ["outbound"] }
+macro_auth = { path = "../macro_auth", features = ["testing"] }
+macro_db_migrator = { path = "../macro_db_migrator" }
+model_user = { path = "../model_user" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tower = { workspace = true }
+tracing-subscriber = { workspace = true }

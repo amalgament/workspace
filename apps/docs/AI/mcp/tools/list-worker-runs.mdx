@@ -1,0 +1,19 @@
+---
+title: ListWorkerRuns
+description: >-
+  List a worker's runs the user may see, newest first: when, what started it,
+  the version and a link to its code, the status, and the result, error and logs
+  cut short.
+---
+
+# ListWorkerRuns
+
+List a worker's runs the user may see, newest first: when, what started it, the version and a link to its code, the status, and the result, error and logs cut short. Pass runId to read one run with its full result, error and logs, such as before fixing a failure with EditWorker.
+
+## Parameters
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workerId` | string | Yes | The worker's id. |
+| `runId` | string | No | One run to read in full. |
+| `limit` | integer | No | How many runs to list, 1 to 50; 10 when left out. |

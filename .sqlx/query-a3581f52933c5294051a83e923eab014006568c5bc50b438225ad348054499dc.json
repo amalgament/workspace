@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE one_time_disconnects\n             SET provider_attempts = LEAST(provider_attempts + 1, 32767),\n                 last_attempt_at = now(),\n                 provider_deleted_at = CASE WHEN $4 THEN now() END\n             WHERE user_id = $1 AND app_slug = $2 AND account_id = $3\n               AND provider_deleted_at IS NULL\n             RETURNING provider_attempts",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider_attempts",
+        "type_info": "Int2"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a3581f52933c5294051a83e923eab014006568c5bc50b438225ad348054499dc"
+}

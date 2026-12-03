@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE amalgament_staff_cost_day\n           SET pending_ai_micros = pending_ai_micros - $3::BIGINT,\n               prepaid_ai_micros = prepaid_ai_micros + $4::BIGINT\n           WHERE platform_user_id = $1 AND day = $2 AND pending_ai_micros >= $3::BIGINT",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "141271fe3b471189fcc65efb5d4ed0672ee34fe9a8b0db19cfa1a0418e62723f"
+}

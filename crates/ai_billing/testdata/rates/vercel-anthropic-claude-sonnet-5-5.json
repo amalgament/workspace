@@ -1,0 +1,19 @@
+{
+  "version": "01a1dbd6-4801-7c32-a8ff-dd4ade7257d7",
+  "provider": "vercel",
+  "model": "anthropic/claude-sonnet-5.5",
+  "effectiveAt": "2026-11-14T00:00:00Z",
+  "validUntil": "2027-02-14T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models",
+  "verifiedAt": "2026-11-14T00:00:00Z",
+  "cacheWritePolicy": "five_minutes",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 2000000,
+    "outputPicoUsdPerToken": 10000000,
+    "cacheReadPicoUsdPerToken": 100000,
+    "cacheWritePicoUsdPerToken": 2500000,
+    "reasoningPicoUsdPerToken": 10000000
+  }
+}

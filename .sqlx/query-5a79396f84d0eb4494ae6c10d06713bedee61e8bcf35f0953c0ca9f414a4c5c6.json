@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT w.feature, SUM(w.count)::BIGINT AS \"count!\"\n            FROM ai_skipped_work w\n            WHERE w.day >= $2\n              AND (\n                w.user_id = $1\n                OR (\n                  w.feature = ANY($3)\n                  AND w.user_id IN (\n                    SELECT member.user_id\n                    FROM team_user member\n                    JOIN team_user me ON me.team_id = member.team_id\n                    WHERE me.user_id = $1\n                  )\n                )\n              )\n            GROUP BY w.feature\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "feature",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "5a79396f84d0eb4494ae6c10d06713bedee61e8bcf35f0953c0ca9f414a4c5c6"
+}

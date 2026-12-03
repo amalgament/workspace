@@ -1,0 +1,43 @@
+/** The approval card for an AI delete: what it deletes, by name, and whether it can be undone. */
+export default {
+  deleteNamed: 'delete the {{kind}} “{{name}}”',
+  deleteUntitled: 'delete an untitled {{kind}}',
+  deleteThis: 'delete this {{kind}}',
+  deleteMany: {
+    one: 'delete {{count}} {{kind}}',
+    other: 'delete {{count}} {{kind}}',
+  },
+  trashNamed: 'move the {{kind}} “{{name}}” to the trash',
+  trashUntitled: 'move an untitled {{kind}} to the trash',
+  trashMany: {
+    one: 'move {{count}} {{kind}} to the trash',
+    other: 'move {{count}} {{kind}} to the trash',
+  },
+  permanent: {
+    one: 'This is permanent and cannot be undone.',
+    other: 'This is permanent and cannot be undone.',
+  },
+  restorable: {
+    one: 'It can be restored from the trash.',
+    other: 'They can be restored from the trash.',
+  },
+  untitledName: 'Untitled {{kind}}',
+  kindDocument: { one: 'document', other: 'documents' },
+  kindFolder: { one: 'folder', other: 'folders' },
+  kindDatabase: { one: 'database', other: 'databases' },
+  kindForm: { one: 'form', other: 'forms' },
+  kindPipeline: { one: 'pipeline', other: 'pipelines' },
+  kindDashboard: { one: 'dashboard', other: 'dashboards' },
+  kindChannel: { one: 'channel', other: 'channels' },
+  kindRoutine: { one: 'routine', other: 'routines' },
+  kindProject: { one: 'project', other: 'projects' },
+  kindCall: { one: 'call', other: 'calls' },
+  kindEvent: { one: 'calendar event', other: 'calendar events' },
+  kindBot: { one: 'bot', other: 'bots' },
+  kindTag: { one: 'tag', other: 'tags' },
+  kindComment: { one: 'comment', other: 'comments' },
+  kindMessage: { one: 'message', other: 'messages' },
+  kindView: { one: 'view', other: 'views' },
+  kindImport: { one: 'import', other: 'imports' },
+  kindItem: { one: 'item', other: 'items' },
+};

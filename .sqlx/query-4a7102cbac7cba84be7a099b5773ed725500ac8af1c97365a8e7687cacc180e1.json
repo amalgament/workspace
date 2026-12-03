@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.desktop_shot, p.phone_shot\n               FROM site_capture_pages p\n               JOIN site_captures c ON c.id = p.capture_id\n               WHERE p.capture_id = $1 AND p.page = $2 AND c.team_id = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "desktop_shot",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 1,
+        "name": "phone_shot",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4a7102cbac7cba84be7a099b5773ed725500ac8af1c97365a8e7687cacc180e1"
+}

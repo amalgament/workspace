@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT tier, allowed, fee_bps, provider_slugs,\n                   CEIL(measured_message_cost_usd * 1000000000000)::bigint AS measured_pico,\n                   CEIL(reviewed_message_cost_usd * 1000000000000)::bigint AS reviewed_pico\n            FROM ai_model_catalog\n            WHERE model_id = $1\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tier",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "allowed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "fee_bps",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "provider_slugs",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "measured_pico",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "reviewed_pico",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "37abc3c2277a989d6424ad59ba8f5625b8f09f77b5912d87e5e8d40f36c30145"
+}

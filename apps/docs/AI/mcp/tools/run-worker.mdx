@@ -1,0 +1,17 @@
+---
+title: RunWorker
+description: >-
+  Run a worker's current version now, as the user, and wait up to 30 seconds for
+  it.
+---
+
+# RunWorker
+
+Run a worker's current version now, as the user, and wait up to 30 seconds for it. Its writes are real: they change the user's data like any other edit. Returns the run: status succeeded with what main returned, or failed, timed_out or refused with the reason, plus its logs. A run refused because the user has not allowed this version means they must open it in the workspace and choose Allow; this tool cannot allow it. In a routine's session or any turn no person prompted, only a version a person approved to run on its own runs. Every run, refused ones included, is kept in the run history (ListWorkerRuns); each run names its version and links to that version's code.
+
+## Parameters
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workerId` | string | Yes | The worker's id. |
+| `input` | any | No | Passed to `main` as `input`; null when left out. |

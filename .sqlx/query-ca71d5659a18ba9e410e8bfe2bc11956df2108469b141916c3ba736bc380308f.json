@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_stretch SET work_saved = $2 WHERE run_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ca71d5659a18ba9e410e8bfe2bc11956df2108469b141916c3ba736bc380308f"
+}

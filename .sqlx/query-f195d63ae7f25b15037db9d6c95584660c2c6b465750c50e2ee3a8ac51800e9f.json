@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO team_memory_proposal (id, team_id, user_id, content)\n            VALUES ($1, $2, $3, $4)\n            ON CONFLICT (team_id, content) WHERE decided_at IS NULL DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f195d63ae7f25b15037db9d6c95584660c2c6b465750c50e2ee3a8ac51800e9f"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT page, document, desktop_shot, phone_shot\n               FROM site_capture_pages WHERE capture_id = $1 ORDER BY page",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "page",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "document",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "desktop_shot",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 3,
+        "name": "phone_shot",
+        "type_info": "Bytea"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "062d7980d184efd0e1bf0149c5badfc7862ac9d46b0d900df026a3f1ef4972b1"
+}

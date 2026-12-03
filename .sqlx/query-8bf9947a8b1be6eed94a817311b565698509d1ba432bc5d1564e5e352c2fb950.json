@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_support_staff_verdict\n            SET staff_confirmed_at = NULL,\n                asked_at = GREATEST(asked_at, COALESCE($2, NOW()))\n            WHERE lower(macro_user_id) = lower($1)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8bf9947a8b1be6eed94a817311b565698509d1ba432bc5d1564e5e352c2fb950"
+}

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.thread_id, m.subject, m.headers_jsonb, m.body_text,\n                      m.body_html_sanitized, c.email_address AS \"from?\"\n               FROM email_messages m\n               LEFT JOIN email_contacts c ON c.id = m.from_contact_id\n               WHERE m.id = $1 AND m.link_id = $2 AND NOT m.is_sent AND NOT m.is_draft",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "subject",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "headers_jsonb",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "body_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "body_html_sanitized",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "from?",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "bc96794847a690ba036daaf0ea3ec60b961d16ebb91a5bca5d6f1a35e5ab43b7"
+}

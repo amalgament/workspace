@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT model AS \"model!\", COUNT(*) AS \"calls!\",\n                   COALESCE(SUM(CEIL(COALESCE(total, 0)::numeric * 1000000)), 0)::bigint AS \"cost_micros!\"\n            FROM ai_usage WHERE amalgament_charge_batch_id = $1\n            GROUP BY model ORDER BY model\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "model!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "calls!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "cost_micros!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "101aed9b6ae792b2ced58c5ee0e151db97bb8e9359281034fdb3a8370e5889a0"
+}

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO custom_connections\n                 (id, team_id, name, hosts, auth_kind, header_name, token_url, scope, secrets,\n                  secret_version, access_confirmed, created_by, created_at, updated_at,\n                  field_guides, test_path, read_paths, operations, token_host)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,\n                     $17, $18, $19)\n             ON CONFLICT (team_id, lower(name)) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bytea",
+        "Int4",
+        "Bool",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Jsonb",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b0756c02a2f1651397a6c4c1042263ae858e2df71cfaf1a95a4e313b38bd7a0f"
+}

@@ -1,0 +1,6 @@
+{
+  "prompts": [
+    {"text": "What is the capital of France?", "rss": true},
+    {"text": "How many loans close this month in my workspace?", "rss": true}
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT seat.macro_user_id, seat.platform_user_id, seat.platform_org_id\n            FROM amalgament_support_staff_verdict verdict\n            JOIN amalgament_staff_seat seat ON seat.macro_user_id = verdict.macro_user_id\n            WHERE verdict.session_seen_at > NOW() - make_interval(secs => $1)\n            ORDER BY seat.macro_user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "macro_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2bbfdb5fe52c677589972075dd0a1865b75c45a18e221d9af9d193f79e7fb8c6"
+}

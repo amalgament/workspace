@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO amalgament_outside_action_run (run_id, platform_org_id)\n                VALUES ($1, $2)\n                ON CONFLICT (run_id) DO UPDATE SET run_id = EXCLUDED.run_id\n                RETURNING calls\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "calls",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bd9fa0bce352ad16dbd70748af2502b241bf5ef7099317876bb6571625f8d1e2"
+}

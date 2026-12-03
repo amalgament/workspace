@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE site_browser_reservations\n               SET used_ms = LEAST($3, reserved_ms), settled_at = now()\n               WHERE id = $1 AND team_id = $2 AND settled_at IS NULL\n               RETURNING reserved_ms AS \"reserved_ms!\", used_ms AS \"used_ms!\", day AS \"day!\" ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reserved_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "used_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "36e48094d6725ad103e3380836af9df13fb78f145619e76dfe3567799a3bb560"
+}

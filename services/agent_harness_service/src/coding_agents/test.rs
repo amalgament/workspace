@@ -1,0 +1,112 @@
+use harnesses::domain::models::{Harness, HarnessAccess, HarnessOwner};
+use harnesses::domain::ports::MockHarnessRepo;
+
+use super::*;
+
+fn harness(id: HarnessId, connected: bool) -> Harness {
+    Harness {
+        allow_permission_bypass: false,
+        id,
+        kind: "macrod".into(),
+        name: "Private runtime behind a shared persona".into(),
+        owner: HarnessOwner::User {
+            user_id: "macro|persona-owner@example.com".into(),
+        },
+        access: HarnessAccess::Owner,
+        shared_team_ids: Vec::new(),
+        created_by: "macro|persona-owner@example.com".into(),
+        created_at: "2026-10-02T00:00:00Z".parse().unwrap(),
+        updated_at: "2026-10-02T00:00:00Z".parse().unwrap(),
+        connected,
+        last_connected_at: None,
+        computer_id: None,
+        team_agent_user_id: None,
+        claude_mode: Default::default(),
+    }
+}
+
+#[tokio::test]
+async fn authorized_shared_personas_need_no_permission_to_list_their_private_harness() {
+    let mut repo = MockHarnessRepo::new();
+    repo.expect_get_harness()
+        .withf(|id| *id == HarnessId::TEST_A)
+        .times(1)
+        .returning(|id| Box::pin(async move { Ok(Some(harness(id, true))) }));
+    // No list_usable_harnesses call is permitted: a channel participant may
+    // start the shared persona without owning or administering its runtime.
+    let connections = RuntimeConnections {
+        harnesses: connected_harnesses(&repo, [HarnessId::TEST_A, HarnessId::TEST_A])
+            .await
+            .unwrap(),
+        ..Default::default()
+    };
+    assert!(connections.available("macrod", Some(HarnessId::TEST_A)));
+    assert!(!connections.available("macrod", Some(HarnessId::TEST_B)));
+    assert!(!connections.available("macrod", None));
+}
+
+#[tokio::test]
+async fn disconnected_and_deleted_runtime_bindings_are_unavailable() {
+    let mut repo = MockHarnessRepo::new();
+    repo.expect_get_harness()
+        .withf(|id| *id == HarnessId::TEST_A)
+        .times(1)
+        .returning(|id| Box::pin(async move { Ok(Some(harness(id, false))) }));
+    repo.expect_get_harness()
+        .withf(|id| *id == HarnessId::TEST_B)
+        .times(1)
+        .returning(|_| Box::pin(async { Ok(None) }));
+    let connections = RuntimeConnections {
+        harnesses: connected_harnesses(&repo, [HarnessId::TEST_A, HarnessId::TEST_B])
+            .await
+            .unwrap(),
+        ..Default::default()
+    };
+    assert!(!connections.available("macrod", Some(HarnessId::TEST_A)));
+    assert!(!connections.available("macrod", Some(HarnessId::TEST_B)));
+}
+
+#[test]
+fn one_provider_connection_does_not_enable_another_provider() {
+    let connections = RuntimeConnections {
+        cursor: true,
+        ..Default::default()
+    };
+    assert!(connections.available("cursor", None));
+    assert!(!connections.available("codex-cloud", None));
+    assert!(!connections.available("unknown-runtime", None));
+    assert!(connections.available("in-memory", None));
+    assert!(connections.available("macro-inmem", None));
+    assert!(!RuntimeConnections::default().available("cursor", None));
+}
+
+#[test]
+fn codex_requires_both_a_connection_and_an_environment() {
+    let mut status = codex_connection::domain::ConnectionStatus {
+        connected: true,
+        account_id: None,
+        environment_id: None,
+    };
+    assert!(!codex_available(&status));
+    status.environment_id = Some("configured-environment".into());
+    assert!(codex_available(&status));
+    status.connected = false;
+    assert!(!codex_available(&status));
+}
+
+/// Listed only as the deployment offers it: a coding agent the caller can
+/// dispatch, under the coder bot's id, with a code-project description.
+#[test]
+fn the_sandboxed_coder_candidate_is_the_coder_bot() {
+    let candidate = sandboxed_coder_candidate("opencode");
+    assert_eq!(candidate.agent.id, bot_id::MACRO_CODER_BOT_ID.as_uuid());
+    assert_eq!(candidate.agent.harness, "opencode");
+    assert!(candidate.is_coding && candidate.available);
+    assert!(
+        candidate
+            .agent
+            .description
+            .as_deref()
+            .is_some_and(|text| text.contains("code projects"))
+    );
+}

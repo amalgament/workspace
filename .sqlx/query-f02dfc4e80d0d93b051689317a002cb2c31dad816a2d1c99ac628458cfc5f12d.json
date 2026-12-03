@@ -1,0 +1,77 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT h.invocation_id, h.organization_id, h.reservation_id,\n                      h.max_provider_cost_micros, h.max_tokens, h.amount_minor,\n                      h.staff_platform_user_id, h.staff_day,\n                      h.created_at < now() - $2::interval AS \"overdue!\",\n                      r.invocation_id AS \"released_id?\"\n               FROM ai_platform_attempt_funding h\n               LEFT JOIN ai_platform_attempt_release r ON r.invocation_id = h.invocation_id\n               WHERE h.run_id = $1 ORDER BY h.organization_id, h.invocation_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "invocation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "organization_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "reservation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_provider_cost_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "max_tokens",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "amount_minor",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "staff_platform_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "staff_day",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 8,
+        "name": "overdue!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "released_id?",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Interval"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      false
+    ]
+  },
+  "hash": "f02dfc4e80d0d93b051689317a002cb2c31dad816a2d1c99ac628458cfc5f12d"
+}

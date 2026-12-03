@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ai_platform_run_lease (run_id) VALUES ($1)\n               ON CONFLICT (run_id) DO UPDATE SET renewed_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1b63620ad394b2f21a90cba1b2904871afd12893d817b1f956291420f718618"
+}

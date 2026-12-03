@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1 FROM crm_identities i\n                   JOIN UNNEST($2::text[], $3::text[], $4::text[]) AS wanted (kind, source, value)\n                     ON wanted.kind = i.kind AND wanted.source = i.source\n                    AND wanted.value = i.value\n                   WHERE i.team_id = $1\n               ) AS \"held!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "held!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fbfc1487a6853ab37c330a8c4452bb9b442737bf36e9e88c7532623de5100baf"
+}

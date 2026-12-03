@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT platform_org_id, macro_team_id FROM amalgament_team_link ORDER BY platform_org_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "macro_team_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3b90cc29552fed0eccb928df632ce52856f1a702fc0d52eeb8807e93e8f20a4e"
+}

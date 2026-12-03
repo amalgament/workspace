@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE import_one_click_run\n            SET status = 'failed', finished_at = NOW(),\n                error = 'Replaced by a newer import before it finished'\n            WHERE user_id = $1 AND source = $2 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3caa582c5759f5d83fa884d89f9d7bb81ce5178571c95f8f54b84a032aec2731"
+}

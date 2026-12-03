@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE held_action SET status = 'used', used_at = $4 WHERE id = $1 AND user_id = $2 AND fingerprint = $3 AND status = 'approved' AND expires_at > $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fa8cc48f784050a7c2f7dbb8f0211dd29d9a6850910ee744f58a71ac80f7c4f3"
+}

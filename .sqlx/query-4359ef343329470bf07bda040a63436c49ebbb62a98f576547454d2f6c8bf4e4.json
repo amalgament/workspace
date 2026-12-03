@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE code_drafts d SET state = $4 FROM code_projects p WHERE d.project_id = p.id AND p.team_id = $1 AND p.id = $2 AND p.deleted_at IS NULL AND d.branch = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4359ef343329470bf07bda040a63436c49ebbb62a98f576547454d2f6c8bf4e4"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_platform_attempt_funding SET settled_at = now(), charged_minor = 0 WHERE run_id = $1 AND settled_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "128056828719fb22e00b57c81c58d9629f1846bbc73877045dc37254b3c69d1d"
+}

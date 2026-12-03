@@ -1,0 +1,69 @@
+# search_processing_service (sps)
+
+## What it is
+
+Powers Search: a hexagonal service owning the search-event pipeline. Indexes
+calls, agent sessions, documents, emails, and other entities into
+OpenSearch, and exposes backfill HTTP routes for each.
+
+## Start here
+
+- `README.md`: the authoritative guide — architecture diagram, Kafka delivery
+  contract, agent-session indexing/rollout, backfill routes table, and
+  running/monitoring instructions. Read it before changing this service.
+- `src/domain/service.rs` + `src/domain/ports.rs`: the `BackfillService`
+  orchestrator — the single inbound contract for HTTP handlers.
+- `src/inbound/kafka_consumer.rs`: live event decoding, ordering, commit, and
+  retry logic.
+- `src/process/`: indexing logic shared by the SQS and Kafka inbound adapters.
+- `src/domain/reconcile.rs`: the periodic reconcile task that indexes rows
+  changed since a watermark, independent of live events (README "Reconcile
+  task").
+- `src/api/internal/backfill.rs`: the backfill HTTP handlers (thin
+  pass-throughs to the orchestrator).
+
+## Scope
+
+- Owns: OpenSearch indexing for calls, agent sessions, documents, emails,
+  channels, and other search entities; their Kafka/SQS ingestion and HTTP
+  backfill routes.
+- Not here: OpenSearch client/index mapping primitives → `crates/opensearch_client`;
+  agent-session fold/transcript assembly → `crates/folds/agent_fold`.
+
+## Checks
+
+- From repo root, `SQLX_OFFLINE` unset:
+  `cargo test -p search_processing_service --no-default-features --features processing,service`
+- `cargo test -p agent_fold` and `cargo test -p opensearch_client` for the
+  crates it depends on most.
+- With local OpenSearch on `localhost:9200`:
+  `cargo test -p opensearch_client empty_index_accepts_both_authors -- --ignored`
+  (creates/deletes only a scratch index).
+
+## Gotchas
+
+- Deployment never creates OpenSearch indices/aliases — provision and verify
+  the alias manually first (README "Agent-session indexing and rollout").
+- Kafka offsets commit on in-memory handoff, not after OpenSearch write —
+  there is a crash-loss window; recovery is the backfill routes, not replay.
+- The reconcile task only sees a change that moves the row's timestamp
+  (README table); a new write path that should reach search must move it or
+  publish an event, and neither finds a hard-deleted row.
+- Full-scan backfills page by UUID, not `modified_at`, and cannot discover
+  already-deleted IDs — target specific IDs for those.
+- Run `POST /internal/backfill/email-attachment-status` on an environment only
+  after the `is_email_attachment` mapping is applied there, and check
+  `_cat/allocation` disk headroom first. It is throttled (`docs_per_second`,
+  default 100), stops on a 429 or cluster block with status `stopped`, and
+  resumes with `after_document_id` set to the job's `cursor`. Each update
+  reindexes the parent, so it also repairs documents written before the
+  mapping existed (README "Email attachment status").
+- `is_email_attachment` is written on every full parent index, from
+  `document_email`, and turned off by `document.email_attachments_released`
+  (one bulk update for the batch's trashed and kept documents). A full index
+  that read the link just before the release and lands after it leaves the
+  parent true until its next full index.
+
+## Related
+
+- Docs: this directory's `README.md` · Rules: `.agents/rules/rust/architecture.md`

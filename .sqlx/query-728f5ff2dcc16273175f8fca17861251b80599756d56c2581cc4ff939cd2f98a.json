@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO amalgament_staff_cost_day (platform_user_id, day)\n           VALUES ($1, $2) ON CONFLICT (platform_user_id, day) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "728f5ff2dcc16273175f8fca17861251b80599756d56c2581cc4ff939cd2f98a"
+}

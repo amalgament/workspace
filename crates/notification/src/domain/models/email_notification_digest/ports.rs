@@ -1,0 +1,86 @@
+use crate::domain::models::{TaggedContent, UserNotificationRow};
+use macro_user_id::user_id::MacroUserIdStr;
+use rootcause::Report;
+use std::time::Duration;
+
+/// trait for checking whether or not a user exists
+pub trait UserExistenceChecker: Send + Sync + 'static {
+    /// does the user exist in the database?
+    fn user_exists<'a>(
+        &self,
+        id: MacroUserIdStr<'a>,
+    ) -> impl Future<Output = Result<bool, Report>> + Send;
+}
+
+/// A batch of notifications ready to be sent as a digest email.
+#[derive(Debug)]
+pub struct DigestBatch {
+    /// The user to send the digest to.
+    pub user_id: MacroUserIdStr<'static>,
+    /// The notifications to include in the digest.
+    pub notifications: Vec<UserNotificationRow<TaggedContent<serde_json::Value>>>,
+}
+
+/// Result of attempting to claim a digest batch.
+#[derive(Debug)]
+pub enum ClaimResult<T> {
+    /// A digest batch is ready and was claimed.
+    Ready(T),
+    /// No digests are pending.
+    Empty,
+    /// Digests are pending but none are ready yet. Contains duration until the next one is ready.
+    Wait(Duration),
+}
+
+impl<T> ClaimResult<T> {
+    pub(crate) fn map<F, U>(self, f: F) -> ClaimResult<U>
+    where
+        F: FnOnce(T) -> U,
+    {
+        match self {
+            ClaimResult::Ready(v) => ClaimResult::Ready(f(v)),
+            ClaimResult::Empty => ClaimResult::Empty,
+            ClaimResult::Wait(duration) => ClaimResult::Wait(duration),
+        }
+    }
+}
+
+/// Trait for batching notifications into digests for delayed email delivery.
+///
+/// Implementations should handle:
+/// - Adding notifications to a user's pending digest
+/// - Scheduling when the digest should be sent
+/// - Atomically claiming digests for processing to prevent duplicates
+pub trait DigestBatcher: Send + Sync + 'static {
+    /// Add a notification to a user's pending digest batch.
+    ///
+    /// If this is the first notification for the user, schedules the digest
+    /// to be sent after `send_after` duration.
+    fn add_to_digest(
+        &self,
+        notification: &UserNotificationRow<serde_json::Value>,
+        send_after: Duration,
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+
+    /// Claim and return one digest batch that is ready to be sent.
+    ///
+    /// Returns:
+    /// - `ClaimResult::Ready(batch)` - a batch was claimed and is ready to send
+    /// - `ClaimResult::Empty` - no digests are pending
+    /// - `ClaimResult::Wait(duration)` - digests are pending but not ready; wait this long
+    ///
+    /// The claim is atomic - only one caller will receive a given user's digest
+    /// even with concurrent workers.
+    fn claim_ready_digest(
+        &self,
+    ) -> impl Future<Output = Result<ClaimResult<DigestBatch>, Report>> + Send;
+}
+
+/// trait for checking the duration since the last known online time of the user
+pub trait LastOnlineChecker: Send + Sync + 'static {
+    /// return the duration since the last known online time of the user
+    fn last_online_checker<'a>(
+        &self,
+        user: MacroUserIdStr<'a>,
+    ) -> impl Future<Output = Result<Duration, Report>> + Send;
+}

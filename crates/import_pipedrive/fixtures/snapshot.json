@@ -1,0 +1,105 @@
+[
+  { "success": true, "data": { "id": 11, "name": "Olive Owner", "email": "owner.one@example.com", "company_id": 7700001, "company_domain": "anvils-example" } },
+  {
+    "success": true,
+    "data": [
+      { "id": 11, "name": "Olive Owner", "email": "owner.one@example.com", "active_flag": true },
+      { "id": 12, "name": "Remy Rep", "email": "outside.rep@example.org", "active_flag": true }
+    ]
+  },
+  {
+    "success": true,
+    "data": [
+      { "id": 2, "name": "Renewals", "order_nr": 2, "active": true },
+      { "id": 1, "name": "New business", "order_nr": 1, "active": true }
+    ]
+  },
+  {
+    "success": true,
+    "data": [
+      { "id": 10, "name": "Qualified", "pipeline_id": 1, "order_nr": 1 },
+      { "id": 12, "name": "Negotiation", "pipeline_id": 1, "order_nr": 3 },
+      { "id": 11, "name": "Proposal made", "pipeline_id": 1, "order_nr": 2 },
+      { "id": 20, "name": "Up for renewal", "pipeline_id": 2, "order_nr": 1 }
+    ]
+  },
+  {
+    "success": true,
+    "data": [
+      { "key": "name", "name": "Name", "edit_flag": false },
+      { "key": "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2", "name": "Website", "edit_flag": true, "field_type": "varchar" },
+      {
+        "key": "f0e1d2c3b4a5f0e1d2c3b4a5f0e1d2c3b4a5f0e1",
+        "name": "Industry",
+        "edit_flag": true,
+        "field_type": "enum",
+        "options": [ { "id": 31, "label": "Manufacturing" }, { "id": 32, "label": "Retail" } ]
+      }
+    ],
+    "additional_data": { "pagination": { "start": 0, "limit": 500, "more_items_in_collection": false } }
+  },
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 101,
+        "name": "Acme Anvils",
+        "owner_id": { "id": 11, "name": "Olive Owner", "email": "owner.one@example.com", "value": 11 },
+        "address": "1 Example Way",
+        "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2": "https://acme-anvils.example",
+        "f0e1d2c3b4a5f0e1d2c3b4a5f0e1d2c3b4a5f0e1": "31"
+      }
+    ],
+    "additional_data": { "pagination": { "start": 0, "limit": 500, "more_items_in_collection": true, "next_start": 500 } }
+  },
+  {
+    "success": true,
+    "data": [
+      { "id": 102, "name": "Globex Example", "owner_id": 12, "address": null }
+    ],
+    "additional_data": { "pagination": { "start": 500, "limit": 500, "more_items_in_collection": false } }
+  },
+  { "success": true, "data": [], "additional_data": { "pagination": { "more_items_in_collection": false } } },
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 201,
+        "name": "Wile Coyote",
+        "email": [ { "label": "home", "value": "wile.home@example.net", "primary": false }, { "label": "work", "value": "wile@acme-anvils.example", "primary": true } ],
+        "org_id": { "name": "Acme Anvils", "people_count": 1, "value": 101 },
+        "owner_id": { "id": 12, "value": 12 }
+      },
+      { "id": 202, "name": "No Email Person", "email": [ { "value": "", "primary": true } ], "org_id": null }
+    ],
+    "additional_data": { "pagination": { "more_items_in_collection": false } }
+  },
+  {
+    "success": true,
+    "data": [
+      { "key": "title", "name": "Title", "edit_flag": false },
+      { "key": "9f8e7d6c5b4a9f8e7d6c5b4a9f8e7d6c5b4a9f8e", "name": "Lead source", "edit_flag": true, "field_type": "varchar" }
+    ]
+  },
+  {
+    "success": true,
+    "data": [
+      {
+        "id": 301,
+        "title": "Acme anvil restock",
+        "value": 12500.5,
+        "currency": "USD",
+        "status": "open",
+        "pipeline_id": 1,
+        "stage_id": 11,
+        "user_id": { "id": 11, "value": 11 },
+        "org_id": { "name": "Acme Anvils", "value": 101 },
+        "person_id": { "name": "Wile Coyote", "value": 201 },
+        "expected_close_date": "2026-03-31",
+        "close_time": null,
+        "9f8e7d6c5b4a9f8e7d6c5b4a9f8e7d6c5b4a9f8e": "Trade show"
+      }
+    ],
+    "additional_data": { "pagination": { "more_items_in_collection": false } }
+  }
+]

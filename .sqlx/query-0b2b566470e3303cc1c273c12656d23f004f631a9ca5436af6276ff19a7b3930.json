@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT ON (session_id)\n                      session_id, stopped_at IS NULL AS \"open!\",\n                      COALESCE(stopped_at, last_alive_at) AS \"last_active!\", work_saved\n               FROM sandbox_time_stretch\n               WHERE session_id = ANY($1)\n               ORDER BY session_id, opened_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "session_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "open!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_active!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 3,
+        "name": "work_saved",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      true
+    ]
+  },
+  "hash": "0b2b566470e3303cc1c273c12656d23f004f631a9ca5436af6276ff19a7b3930"
+}

@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.link_id,\n            COALESCE(p.last_success_at, (SELECT max(s.last_completed_at) FROM email_sync_streams s\n                WHERE s.link_id = l.id AND s.generation = l.sync_generation)) AS last_synced_at,\n            COALESCE(p.interval_seconds, $2) AS \"interval_seconds!\",\n            p.last_manual_at, p.paused_reason\n        FROM email_link_sync_policy p JOIN email_links l ON l.id = p.link_id\n        WHERE l.macro_id = $1 OR EXISTS (SELECT 1 FROM macro_user_links u\n            WHERE u.link_id = l.id AND u.primary_macro_id = $1)\n        ORDER BY p.link_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_synced_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "interval_seconds!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_manual_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "paused_reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "d53b1f5cfddf543eb26c7eb11ca36a10ed198306ba5bdf0278375e6976a5fb3f"
+}

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH rows AS (\n                SELECT usage.amalgament_charge_batch_id AS batch_id,\n                       -- Calls outside a chat message share one line (NULL).\n                       CASE WHEN usage.feature = 'chat' THEN usage.request_id END AS line_id,\n                       (usage.feature = 'chat'\n                        AND usage.request_id IS NOT NULL\n                        AND EXISTS (\n                            SELECT 1 FROM unnest($2::text[]) AS m(model)\n                            WHERE usage.model = m.model OR usage.model LIKE m.model || '-%'\n                        )) AS standard,\n                       usage.input_tokens,\n                       usage.cache_read_input_tokens + usage.cache_write_input_tokens AS cached,\n                       usage.output_tokens,\n                       CEIL(COALESCE(usage.total, 0)::numeric * 1000000)::bigint AS micros\n                FROM ai_usage AS usage\n                WHERE usage.amalgament_charge_batch_id = ANY($1)\n            )\n            SELECT batch_id AS \"batch_id!\",\n                   bool_and(standard) AS \"standard!\",\n                   SUM(input_tokens)::bigint AS \"input_tokens!\",\n                   SUM(cached)::bigint AS \"cached!\",\n                   SUM(output_tokens)::bigint AS \"output_tokens!\",\n                   SUM(micros)::bigint AS \"micros!\"\n            FROM rows\n            GROUP BY batch_id, line_id\n            ORDER BY batch_id, line_id NULLS LAST\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "batch_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "standard!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "input_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "cached!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "output_tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "micros!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8b77810be3660639e5db1d2bf2639568ad390a0c595cdacfab672a0d62813524"
+}

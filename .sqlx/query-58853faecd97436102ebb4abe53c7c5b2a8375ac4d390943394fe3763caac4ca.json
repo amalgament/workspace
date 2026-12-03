@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT u.id AS \"macro_user_id!\", t.id AS \"team_id!\", t.name AS \"team_name!\",\n                   tu.team_role::text AS role, FALSE AS \"seat!\"\n            FROM amalgament_user_link AS ul\n            JOIN \"User\" AS u ON u.id = ul.macro_user_id\n            JOIN amalgament_team_link AS tl ON tl.platform_org_id = $2\n            JOIN team AS t ON t.id = tl.macro_team_id\n            JOIN team_user AS tu ON tu.team_id = t.id AND tu.user_id = u.id\n            WHERE ul.platform_user_id = $1\n            UNION ALL\n            SELECT u.id, t.id, t.name, tu.team_role::text, TRUE\n            FROM amalgament_staff_seat AS seat\n            JOIN \"User\" AS u ON u.id = seat.macro_user_id\n            JOIN amalgament_team_link AS tl ON tl.platform_org_id = seat.platform_org_id\n            JOIN team AS t ON t.id = tl.macro_team_id\n            JOIN team_user AS tu ON tu.team_id = t.id AND tu.user_id = u.id\n            WHERE seat.platform_user_id = $1 AND seat.platform_org_id = $2\n            ORDER BY 5\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "macro_user_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "team_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "role",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "seat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "58853faecd97436102ebb4abe53c7c5b2a8375ac4d390943394fe3763caac4ca"
+}

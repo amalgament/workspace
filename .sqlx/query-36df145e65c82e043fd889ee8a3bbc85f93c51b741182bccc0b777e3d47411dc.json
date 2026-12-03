@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO amalgament_agent_action_day AS d (platform_org_id, day, staff_writes)\n            SELECT $1, $2, $3::BIGINT WHERE $3::BIGINT <= $4::BIGINT\n            ON CONFLICT (platform_org_id, day) DO UPDATE\n                SET staff_writes = d.staff_writes + EXCLUDED.staff_writes\n                WHERE d.staff_writes + EXCLUDED.staff_writes <= $4::BIGINT\n            RETURNING staff_writes\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "staff_writes",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "36df145e65c82e043fd889ee8a3bbc85f93c51b741182bccc0b777e3d47411dc"
+}

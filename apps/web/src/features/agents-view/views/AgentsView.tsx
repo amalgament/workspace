@@ -1,0 +1,654 @@
+import { ViewShell } from '@app/components/view-shell';
+import { startPendingSession } from '@app/features/block-agent/context/pending-session';
+import { useCreateAction } from '@app/features/command/Launcher';
+import { AgentSettings } from '@app/features/settings/AgentSettings';
+import { IntegrationsPage } from '@app/features/settings/IntegrationsPage';
+import { withEntityNotifications } from '@app/features/soup/entity-notifications';
+import { ViewTour } from '@app/features/tours/ViewTour';
+import { TutorialPill } from '@app/features/video-tutorials';
+import { t } from '@app/lib/i18n';
+import {
+  useGlobalBlockOrchestrator,
+  useGlobalNotificationSource,
+} from '@components/app/GlobalAppState';
+import { FloatRegions } from '@components/app/mobile/float-regions/float-region-state';
+import { PreviewPanel } from '@components/app/PreviewPanel';
+import { previewBlockTarget } from '@components/app/previewTarget';
+import { useEntryState } from '@components/app/split-layout/entry-state';
+import { useSplitLayout } from '@components/app/split-layout/layout';
+import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { SplitPanel } from '@components/app/split-panel';
+import { ChatEmptyStateContext } from '@core/component/AI/component/message/EmptyChatState';
+import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
+import { toast } from '@core/component/Toast/Toast';
+import { enableCodeProjects } from '@core/constant/featureFlags';
+import { useUserId } from '@core/context/user';
+import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { ListEntityMetadataQueryProvider } from '@entity';
+import SpinnerIcon from '@icon/system/regular/spinner.svg';
+import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
+import { useWarmAgentSessionQuery } from '@queries/agent-session/warm';
+import { useSoupAstItemsQuery } from '@queries/soup/items';
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  Match,
+  on,
+  onMount,
+  Show,
+  Suspense,
+  Switch,
+} from 'solid-js';
+import { routineContent } from '../../routines/routine-navigation';
+import { RoutinesPage } from '../../routines/routines-page';
+import '../agents-view.css';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { ComposerGreeting } from '@core/component/ComposerGreeting';
+import { enableAgentUpdates } from '@core/constant/featureFlags';
+import { fireAndForget } from '@core/util/fireAndForget';
+import type { AgentSessionEntity } from '@entity';
+import { AgentSessionPane } from '../components/AgentSessionPane';
+import { AgentSessionSkeleton } from '../components/AgentSessionSkeleton';
+import { AgentsSidebar } from '../components/AgentsSidebar';
+import { CodeProjectsPage } from '../components/CodeProjectsPage';
+import { Topbar } from '../components/Topbar';
+import { DataModeProvider, dataModeFor } from '../context/data-mode';
+import { type AgentKind, modeForKind } from '../core/agent-kind';
+import type { AgentsMode } from '../core/mode';
+import { type AgentsPage, parseAgentsPage } from '../core/pages';
+import {
+  type AgentConversationEntity,
+  type AgentConversationTarget,
+  conversationMode,
+  partitionArchived,
+  selectRecentAgentConversations,
+} from '../core/recent-conversations';
+import { kindForBot } from '../core/roster';
+import { type AgentsRoute, agentsRouteId } from '../core/route';
+import { createPersistedComposerDraft } from '../primitives/composer-draft';
+import { createConversationListView } from '../primitives/conversation-list-view';
+import { createWorkspaceMode } from '../primitives/workspace-mode';
+import { agentConversationsQuery } from '../queries/agent-conversations-query';
+import { createAgentRosterSource } from '../queries/agent-roster-source';
+import { agentsTour } from '../tour';
+import {
+  type AgentRequest,
+  NewChatPage,
+  type StartConversation,
+} from './NewChatPage';
+import { SkillsPage } from './SkillsPage';
+
+type SelectedConversation = {
+  conversation: AgentConversationTarget;
+  activeConversationId: string;
+};
+
+/** Entry-state slice holding the composer request whose draft was seeded. */
+const SEEDED_COMPOSER_REQUEST = 'agents.seededComposerRequest';
+
+function LoadingComposer() {
+  return (
+    <div class="grid size-full place-items-center text-ink-muted">
+      <SpinnerIcon
+        aria-hidden={false}
+        aria-label="Loading agent composer"
+        class="size-5 animate-spin"
+      />
+    </div>
+  );
+}
+
+function AgentsWorkspace(props: { route?: AgentsRoute }) {
+  const panel = useSplitPanelOrThrow();
+  const layout = useSplitLayout();
+  const orchestrator = useGlobalBlockOrchestrator();
+  const userId = useUserId();
+  const updatesFlag = useFeatureFlag(enableAgentUpdates);
+  useWarmAgentSessionQuery(userId);
+  const notifications = useGlobalNotificationSource();
+  const mode = (): AgentsMode => props.route?.mode ?? 'chat';
+  // The composer's Auto/Chat/Code choice; an open conversation keeps its own mode.
+  const workspace = createWorkspaceMode();
+  // A coding agent another surface asked the composer to start with.
+  const [requestedAgent, setRequestedAgent] = createSignal<AgentRequest>();
+  const listView = createConversationListView(userId());
+  const [creatingKind, setCreatingKind] = createSignal<AgentKind>();
+  const [localPage, setPage] = createSignal<AgentsPage>('new');
+  const codeProjectsFlag = useFeatureFlag(enableCodeProjects);
+  const isRoutinesPage = () => {
+    const content = panel.handle.content();
+    return content.type === 'component' && content.id === 'routines';
+  };
+  const page = () => {
+    if (isRoutinesPage()) return 'routines';
+    return localPage() === 'code-projects' && !codeProjectsFlag().enabled
+      ? 'new'
+      : localPage();
+  };
+  const [selected, setSelected] = createSignal<
+    SelectedConversation | undefined
+  >(
+    props.route
+      ? {
+          conversation: props.route.conversation,
+          activeConversationId: props.route.conversation.id,
+        }
+      : undefined
+  );
+  // Selecting takes effect at once: the conversation's own Suspense shows a
+  // skeleton until its first load resolves. Selecting the conversation already
+  // on screen keeps it mounted, since the keyed Show remounts on a new object.
+  const selectConversation = (conversation: AgentConversationTarget) =>
+    batch(() => {
+      setPage('new');
+      setSelected((current) =>
+        current?.activeConversationId === conversation.id
+          ? current
+          : { conversation, activeConversationId: conversation.id }
+      );
+    });
+  // The list and its conversations share one mount (`mountKey` in the routes),
+  // so the selection follows navigation, including Back and Forward.
+  createEffect(
+    on(
+      () => {
+        const conversation = props.route?.conversation;
+        return conversation && `${conversation.type}:${conversation.id}`;
+      },
+      () => {
+        const conversation = props.route?.conversation;
+        if (!conversation) {
+          setSelected(undefined);
+          return;
+        }
+        // An adopted session id is the conversation already on screen.
+        if (selected()?.activeConversationId === conversation.id) return;
+        selectConversation(conversation);
+      },
+      { defer: true }
+    )
+  );
+  const dataMode = () => dataModeFor(selected() ? mode() : workspace.mode());
+  const [mobileList, setMobileList] = createSignal(!isRoutinesPage());
+  const persistedDraft = createPersistedComposerDraft(undefined, userId);
+  const [search, setSearch] = createSignal('');
+  // Routines that run often leave their runs unlisted; those stay a click
+  // away instead of in the list.
+  const [showUnlistedRuns, setShowUnlistedRuns] = createSignal(false);
+  const rosterSource = createAgentRosterSource();
+  const query = useSoupAstItemsQuery(
+    () =>
+      agentConversationsQuery(userId() ?? '', {
+        showUnlistedRuns: showUnlistedRuns(),
+      }),
+    () => ({ enabled: Boolean(userId()), keepPreviousData: true })
+  );
+  const conversations = createMemo(() =>
+    selectRecentAgentConversations(
+      // A pending REST fallback's data read would suspend the sidebar.
+      (query.isPending ? [] : (query.data?.entities ?? [])).map((entity) =>
+        withEntityNotifications(entity, notifications)
+      ),
+      userId(),
+      search()
+    )
+  );
+  const partitioned = createMemo(() => partitionArchived(conversations()));
+  const updateSessions = () =>
+    (query.isPending ? [] : (query.data?.entities ?? [])).filter(
+      (entity): entity is AgentSessionEntity => entity.type === 'agent_session'
+    );
+  const modeForConversation = (conversation: AgentConversationEntity) =>
+    conversationMode(conversation, (botId) =>
+      kindForBot(botId, rosterSource.roster())
+    );
+
+  const createAction = useCreateAction();
+  onMount(() => panel.handle.setDisplayName('Agents'));
+
+  let composerFocus: (() => void) | undefined;
+  const showComposer = () => {
+    setMobileList(false);
+    if (panel.handle.content().id !== 'agents') {
+      panel.handle.replace({ next: { type: 'component', id: 'agents' } });
+      return;
+    }
+    setSelected(undefined);
+    setPage('new');
+    // The preflight page stays mounted when navigating through management.
+    composerFocus?.();
+  };
+  // A composer request's draft seeds the composer once. Its entry keeps the
+  // request, so Back, Forward and resuming this view deliver it again; the
+  // entry records the seeded request so a sent draft does not come back.
+  const [, setSeededRequest] = useEntryState<string | undefined>(
+    SEEDED_COMPOSER_REQUEST,
+    { default: undefined }
+  );
+  // A launcher navigation can target this already-mounted workspace.
+  createEffect(
+    on(
+      () => {
+        const content = panel.handle.content();
+        return content.type === 'component'
+          ? content.params?.focusComposer
+          : undefined;
+      },
+      (request, previous) => {
+        if (typeof request !== 'string' || !request || request === previous)
+          return;
+        const content = panel.handle.content();
+        const draft =
+          content.type === 'component' ? content.params?.draft : undefined;
+        const seeded =
+          panel.handle.currentEntryState()?.[SEEDED_COMPOSER_REQUEST];
+        // The workspace stays mounted across entries, so the captured slice
+        // must follow the request of the entry now shown.
+        setSeededRequest(request);
+        if (
+          request !== seeded &&
+          typeof draft === 'string' &&
+          draft.length > 0
+        ) {
+          persistedDraft.setDraft(draft);
+          // Record it now: a stacked phone pane can unmount without leaving
+          // this entry, which is when entry state is otherwise captured.
+          panel.handle.captureEntryState();
+        }
+        showComposer();
+      }
+    )
+  );
+  const openPage = (next: AgentsPage) => {
+    if (next === 'code-projects' && !codeProjectsFlag().enabled) return;
+    setCreatingKind(undefined);
+    setMobileList(false);
+    if (next === 'routines') {
+      layout.openWithSplit(routineContent(), {
+        handle: panel.handle,
+        activate: true,
+        search: {},
+      });
+      return;
+    }
+    // Skills list through the split's collection state, which reads the
+    // Agents list view only while the split shows the `agents` component.
+    if (
+      isRoutinesPage() ||
+      (next === 'skills' && panel.handle.content().id !== 'agents')
+    ) {
+      layout.openWithSplit(
+        {
+          type: 'component',
+          id: 'agents',
+          preserveParams: true,
+          params: { agentPage: next, agentPageRequest: crypto.randomUUID() },
+        },
+        { handle: panel.handle, activate: true, search: {} }
+      );
+      return;
+    }
+    setSelected(undefined);
+    setPage(next);
+  };
+  createEffect(
+    on(
+      () => {
+        const content = panel.handle.content();
+        return content.type === 'component'
+          ? content.params?.agentPageRequest
+          : undefined;
+      },
+      () => {
+        const content = panel.handle.content();
+        if (content.type !== 'component') return;
+        const next = parseAgentsPage(content.params?.agentPage);
+        const agent = content.params?.composerAgentId;
+        const request = content.params?.agentPageRequest;
+        if (
+          next === 'new' &&
+          typeof agent === 'string' &&
+          typeof request === 'string'
+        ) {
+          workspace.setMode('code');
+          setRequestedAgent({ agentId: agent, request });
+        }
+        if (next) openPage(next);
+      }
+    )
+  );
+  const openRoster = (_kind: AgentKind) => {
+    openPage('agents');
+  };
+  const openConversation = (
+    conversation: AgentConversationTarget,
+    event?: MouseEvent,
+    targetMode: AgentsMode = mode()
+  ) => {
+    if (isTouchDevice()) {
+      layout.openWithSplit(
+        {
+          type: conversation.type === 'agent_session' ? 'agent' : 'chat',
+          id: conversation.id,
+        },
+        { referredFrom: 'agents' }
+      );
+      return;
+    }
+    const next = {
+      type: 'component' as const,
+      id: agentsRouteId({ mode: targetMode, conversation }),
+    };
+    if (!event?.shiftKey && panel.handle.content().id === next.id) {
+      selectConversation(conversation);
+      return;
+    }
+    const result = layout.openWithSplit(next, {
+      preferNewSplit: event?.shiftKey,
+      referredFrom: 'agents',
+    });
+    if (result.status === 'reused' && result.owner !== result.sourceOwner) {
+      toast.alert('Content already open');
+    }
+  };
+  const startConversation = (start: StartConversation) => {
+    const id = startPendingSession({
+      ...start,
+      userId: userId(),
+      submitSurface: 'agents',
+    });
+    openConversation(
+      { id, type: 'agent_session' },
+      undefined,
+      modeForKind(kindForBot(start.botId, rosterSource.roster()))
+    );
+  };
+  const adoptSessionId = (placeholderId: string, sessionId: string) => {
+    setSelected((current) => {
+      if (
+        current?.conversation.type !== 'agent_session' ||
+        current.conversation.id !== placeholderId ||
+        current.activeConversationId === sessionId ||
+        panel.handle.content().id !==
+          agentsRouteId({
+            mode: mode(),
+            conversation: current.conversation,
+          })
+      ) {
+        return current;
+      }
+      panel.handle.adoptContentId({
+        type: 'component',
+        nextId: agentsRouteId({
+          mode: mode(),
+          conversation: { type: 'agent_session', id: sessionId },
+        }),
+      });
+      return { ...current, activeConversationId: sessionId };
+    });
+  };
+  const pageTitle = () => {
+    if (page() === 'routines') return 'Routines';
+    if (page() === 'code-projects') return t('codeProjects.title');
+    if (page() === 'agents') return 'Agents';
+    if (page() === 'connections') return 'Integrations';
+    if (page() === 'skills') return t('viewMenus.skills');
+    return undefined;
+  };
+
+  const sidebar = () => (
+    <AgentsSidebar
+      filters={listView.filters()}
+      grouping={listView.grouping()}
+      onFilterChange={listView.setSelected}
+      onClearFilters={listView.clear}
+      onGroupingChange={listView.setGrouping}
+      activePage={selected() ? undefined : page()}
+      onCreateRoutine={() =>
+        layout.popoverSplit({ type: 'component', id: 'routine-compose' })
+      }
+      onCreateSkill={() => createAction('skill')}
+      onCreateAgent={(kind) => {
+        openPage('agents');
+        setCreatingKind(kind);
+      }}
+      onOpenPage={(next) =>
+        next === 'new'
+          ? showComposer()
+          : next === 'agents'
+            ? openRoster('agent')
+            : openPage(next)
+      }
+      modeForConversation={modeForConversation}
+      activeConversationId={selected()?.activeConversationId}
+      search={search()}
+      conversations={partitioned().conversations}
+      archived={partitioned().archived}
+      loading={query.isPending}
+      error={Boolean(query.error) && !query.isFetchNextPageError}
+      hasNextPage={Boolean(query.hasNextPage)}
+      loadingNextPage={query.isFetchingNextPage}
+      onSearchChange={setSearch}
+      showUnlistedRuns={showUnlistedRuns()}
+      onShowUnlistedRunsChange={setShowUnlistedRuns}
+      onOpenConversation={(conversation, event) => {
+        markRowNotificationsSeenOnOpen(conversation, notifications);
+        openConversation(
+          conversation,
+          event,
+          modeForConversation(conversation)
+        );
+      }}
+      onRetry={() => fireAndForget(query.refetch(), 'agents-view')}
+      onLoadMore={() => fireAndForget(query.fetchNextPage(), 'agents-view')}
+    />
+  );
+
+  return (
+    <SplitPanel.Root>
+      <SplitPanel.Body>
+        <DataModeProvider value={dataMode}>
+          <div
+            class="agents-view"
+            data-agents-workspace={panel.handle.id}
+            data-mode={dataMode()}
+            data-session={selected() ? '1' : undefined}
+          >
+            <ViewShell.Root
+              asidePreferenceKey="agents"
+              class="bg-panel"
+              resizable
+              aside={{
+                min: 224,
+                max: 380,
+                preserveDuringResize: false,
+              }}
+              main={{ min: 280, preferredWidth: 640 }}
+            >
+              <Show when={!isTouchDevice()}>
+                <ViewShell.Aside>{sidebar()}</ViewShell.Aside>
+              </Show>
+
+              <ViewShell.Main class="overflow-hidden">
+                <ViewTour tour={agentsTour} />
+                <main
+                  class="main touch:pt-[calc(var(--mobile-content-inset-top,var(--safe-top,0px))+0.5rem)] touch:[&>*]:[--mobile-content-inset-top:0px]"
+                  classList={{ hidden: isTouchDevice() && mobileList() }}
+                >
+                  <Show
+                    when={selected()?.conversation}
+                    keyed
+                    fallback={
+                      <>
+                        <Show when={page() !== 'routines'}>
+                          <Topbar
+                            title={pageTitle()}
+                            onBack={
+                              isTouchDevice()
+                                ? () => setMobileList(true)
+                                : undefined
+                            }
+                          />
+                        </Show>
+                        <div class="body">
+                          <Suspense fallback={<LoadingComposer />}>
+                            <Switch>
+                              <Match when={page() === 'routines'}>
+                                <RoutinesPage />
+                              </Match>
+                              <Match when={page() === 'skills'}>
+                                <SkillsPage />
+                              </Match>
+                              <Match when={page() === 'connections'}>
+                                <IntegrationsPage />
+                              </Match>
+                              <Match
+                                when={
+                                  page() === 'code-projects' &&
+                                  codeProjectsFlag().enabled
+                                }
+                              >
+                                <CodeProjectsPage
+                                  onAskAi={(project) => {
+                                    persistedDraft.setDraft(
+                                      t('codeProjects.askAiDraft', {
+                                        name: project.name,
+                                        id: project.id,
+                                      })
+                                    );
+                                    showComposer();
+                                  }}
+                                />
+                              </Match>
+                              <Match when={page() === 'agents'}>
+                                <AgentSettings
+                                  createKind={creatingKind()}
+                                  onCloseCreate={() =>
+                                    setCreatingKind(undefined)
+                                  }
+                                />
+                              </Match>
+                            </Switch>
+                            <div
+                              class="contents"
+                              classList={{ hidden: page() !== 'new' }}
+                            >
+                              <NewChatPage
+                                showUpdates={
+                                  updatesFlag().enabled && page() === 'new'
+                                }
+                                updateSessions={updateSessions()}
+                                onOpenUpdateSession={(id) => {
+                                  const session = updateSessions().find(
+                                    (item) => item.id === id
+                                  );
+                                  if (session)
+                                    openConversation(
+                                      session,
+                                      undefined,
+                                      modeForConversation(session)
+                                    );
+                                }}
+                                mode={workspace.mode()}
+                                onModeChange={workspace.setMode}
+                                requestedAgent={requestedAgent()}
+                                active={
+                                  !isTouchDevice() ||
+                                  (!mobileList() && page() === 'new')
+                                }
+                                registerFocus={(focus) => {
+                                  composerFocus = focus;
+                                }}
+                                workspaceId={panel.handle.id}
+                                draft={persistedDraft.draft()}
+                                onDraftChange={persistedDraft.setDraft}
+                                roster={rosterSource.roster()}
+                                rosterLoading={rosterSource.loading()}
+                                availabilityLoading={rosterSource.availabilityLoading()}
+                                onStart={startConversation}
+                                onOpenRoster={openRoster}
+                                belowComposer={
+                                  <TutorialPill
+                                    tutorial="agents"
+                                    class="self-center"
+                                  />
+                                }
+                              />
+                            </div>
+                          </Suspense>
+                        </div>
+                      </>
+                    }
+                  >
+                    {(conversation) => (
+                      // Per conversation, so one switched away from can't hold
+                      // the next in its fallback until its own load settles.
+                      <Suspense fallback={<AgentSessionSkeleton />}>
+                        <Switch>
+                          <Match when={conversation.type === 'agent_session'}>
+                            <AgentSessionPane
+                              id={conversation.id}
+                              notificationSource={notifications}
+                              onSessionId={(sessionId) =>
+                                adoptSessionId(conversation.id, sessionId)
+                              }
+                              onDeleted={showComposer}
+                            />
+                          </Match>
+                          <Match when={true}>
+                            <div class="body">
+                              <ChatEmptyStateContext.Provider
+                                value={() => (
+                                  <div class="px-4 py-16 text-center">
+                                    <ComposerGreeting>
+                                      What should we work on?
+                                    </ComposerGreeting>
+                                  </div>
+                                )}
+                              >
+                                <PreviewPanel
+                                  target={previewBlockTarget(conversation)}
+                                  orchestrator={orchestrator}
+                                  splitPanelContext={panel}
+                                />
+                              </ChatEmptyStateContext.Provider>
+                            </div>
+                          </Match>
+                        </Switch>
+                      </Suspense>
+                    )}
+                  </Show>
+                </main>
+                <Show when={isTouchDevice() && mobileList()}>
+                  <div
+                    class="size-full min-h-0 pt-[calc(var(--safe-top,0px)+0.5rem)]"
+                    style={{
+                      'padding-bottom': `${FloatRegions.hostHeight()}px`,
+                    }}
+                  >
+                    {sidebar()}
+                  </div>
+                </Show>
+              </ViewShell.Main>
+            </ViewShell.Root>
+          </div>
+        </DataModeProvider>
+      </SplitPanel.Body>
+    </SplitPanel.Root>
+  );
+}
+
+/** Dedicated Agents workspace used by the new app views layout. */
+export function AgentsView(props: { route?: AgentsRoute }) {
+  return (
+    <ListEntityMetadataQueryProvider>
+      <StaticMarkdownContext>
+        <Suspense fallback={<LoadingComposer />}>
+          <AgentsWorkspace route={props.route} />
+        </Suspense>
+      </StaticMarkdownContext>
+    </ListEntityMetadataQueryProvider>
+  );
+}

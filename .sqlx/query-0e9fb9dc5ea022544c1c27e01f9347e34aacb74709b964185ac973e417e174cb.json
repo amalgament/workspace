@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_sync_streams s SET next_run_at = now()\n        FROM email_links l WHERE l.id = $1 AND s.link_id = l.id AND s.generation = l.sync_generation\n            AND s.next_run_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0e9fb9dc5ea022544c1c27e01f9347e34aacb74709b964185ac973e417e174cb"
+}

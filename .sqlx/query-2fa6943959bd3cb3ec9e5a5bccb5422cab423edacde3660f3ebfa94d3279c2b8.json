@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                DELETE FROM amalgament_agent_action\n                WHERE id = $1 AND macro_user_id = $2\n                  AND settled_at IS NULL AND amalgament_charge_batch_id IS NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2fa6943959bd3cb3ec9e5a5bccb5422cab423edacde3660f3ebfa94d3279c2b8"
+}

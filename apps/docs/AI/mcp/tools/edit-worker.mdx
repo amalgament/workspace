@@ -1,0 +1,21 @@
+---
+title: EditWorker
+description: >-
+  Change an existing worker, such as "also skip leads without an email" or a fix
+  for a failed run (ListWorkerRuns shows what went wrong).
+---
+
+# EditWorker
+
+Change an existing worker, such as "also skip leads without an email" or a fix for a failed run (ListWorkerRuns shows what went wrong). Call ReadWorker first, change what was asked and keep everything else. The source is replaced whole when given and kept when left out; the manifest likewise. When the change reads or writes something new, send the full new manifest. The change is saved as a new version the person can roll back, so never refuse a change for fear of losing the old one. A new version needs a new approval before schedules and events run it. If the worker changed since baseVersion, nothing is saved: ReadWorker again and redo the change. A worker is server code that runs on its own, with no screen: an ES module (at most 64 KiB) exporting `export async function main({ input, worker })`. It runs sandboxed in Deno for at most 30 seconds when someone runs it (5 minutes from a schedule or an event), with no network except the workspace calls below, and no `macro` SDK. `input` is the JSON the run was given (an object, or null). Whatever `main` returns, as JSON, is the run's result; a thrown Error fails the run with its message; console.log lines are kept in the run's log. The only way to reach data is the `worker` argument, whose calls return promises and run as the person the run acts for, with their permissions: `worker.rows.read(databaseId, sql)` runs a read-only SELECT over that database's tables (table and column names as DescribeDatabase shows them) and returns \{columns, rows, rowIds} with each row an object keyed by column name; `worker.rows.add(databaseId, tableId, cells)` and `worker.rows.update(databaseId, tableId, rowId, cells)` write cells keyed by column id, each a value such as \{type:'text', value:'Ada'}, \{type:'number', value:3}, \{type:'boolean', value:true}, \{type:'date', value:'2026-11-06'}, \{type:'options', value:[\{id:optionId}]} or \{type:'clear'}; add returns \{rowId}. Every worker declares a manifest of what it reaches, and every call outside it is refused: `reads` and `writes` are [\{databaseId, tableIds}] for the tables rows.read reads and rows.add/rows.update write (a read sees only the declared tables of its database). Declare exactly what the code uses and nothing more. Use only ids from ListDatabases and DescribeDatabase; never invent them. Never put passwords, API keys or other secrets in the code. Before a version runs as anyone other than the person whose request saved it, that person must open it in the workspace and allow it there, and schedules and events only run a version a person approved there; these tools can never allow or approve a version, so when a run is refused for that, tell the person to open it and allow it. People know this as part of an app that runs on its own; when you talk to them, call it that, never a worker.
+
+## Parameters
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workerId` | string | Yes | The worker's id. |
+| `baseVersion` | integer | Yes | The version ReadWorker returned. |
+| `note` | string | Yes | What this change does, in a few plain words, shown in the version history. |
+| `name` | string | No | A new name. |
+| `source` | string | No | The full new module. |
+| `manifest` | ToolManifest | No | The full new manifest of what the code reads and writes. |

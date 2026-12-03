@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE mcp_server_shares SET revoked_at = GREATEST(NOW(), created_at)\n                WHERE owner_id = $1 AND server_url = $2 AND revoked_at IS NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d3d24254d2364fafa91ccddabf9f4cea0acbe2b53f5c305ff714281269f31433"
+}

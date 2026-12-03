@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO ai_platform_attempt_write_off\n                           (invocation_id, run_id, organization_id,\n                            forgone_provider_cost_micros, forgone_minor, reason)\n                           VALUES ($1, $2, $3, $4, $5, 'pending_past_deadline')\n                           ON CONFLICT (invocation_id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dcd01962a40ae3d1401b0ab3cfe25ac3271f628840f5f5b79dcb43dd84ea631c"
+}

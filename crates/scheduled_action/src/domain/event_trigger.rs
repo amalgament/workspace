@@ -1,0 +1,1729 @@
+//! Routine-owned event eligibility and exact selector matching.
+//!
+//! Adapters strip the broker envelope into [`IncomingEvent`]. Only explicitly
+//! allowlisted human actions, inbound emails, call lifecycle events, task status
+//! changes from GitHub pull requests, GitHub App deliveries, rows a database
+//! webhook added, and rows a person added to or changed in a table become
+//! [`EventReference`]s. GitHub deliveries can also be filtered on exact
+//! payload values.
+
+use activity::Actor;
+use call::domain::events::CallTopicEvent;
+use channels::domain::broker_events::ChannelTopicEvent;
+use chrono::{DateTime, SubsecRound, Utc};
+use chrono_tz::Tz;
+use databases::domain::events::{
+    Attribution as DatabaseAttribution, ChangedRowKind, DatabaseTablesChangedMetadata,
+    DatabaseTopicEvent,
+};
+use document_sub_type::DocumentSubType;
+use documents::domain::events::DocumentTopicEvent;
+use email::domain::events::EmailTopicEvent;
+use github::broker::GithubWebhookTopicEvent;
+use github::domain::models::GithubWebhookReceived;
+use jev::domain::YesNoQuestion;
+use macro_user_id::user_id::MacroUserIdStr;
+use macro_uuid::Uuid;
+use messages::domain::{
+    events::{
+        MessageAttachmentCreatedMetadata, MessageMentionedMetadata, MessagePatchedMetadata,
+        MessagePostedMetadata,
+    },
+    models::MessageParent,
+};
+use models_properties::EntityType as PropertyEntityType;
+use models_properties::service::property_change_source::PropertyChangeSource;
+use properties::domain::events::PropertyTopicEvent;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use system_properties::SystemPropertyKey;
+use utoipa::ToSchema;
+
+use super::due_rows::DateColumnTrigger;
+use super::models::Schedule;
+
+mod describe;
+mod github_selector;
+mod payload_match;
+mod property_selector;
+
+pub use github_selector::{GithubSelector, GithubSelectorError, GithubSelectorInput};
+pub use payload_match::{
+    PayloadConditionInput, PayloadConditions, PayloadMatchError, PayloadScalar,
+};
+pub use property_selector::{PropertyChange, PropertySelector, PropertyValuesError};
+
+#[cfg(test)]
+mod test;
+
+/// Limits apply before deduplication, including repeated values.
+pub const MAX_FILTERS: usize = 32;
+pub const MAX_EVENTS_PER_FILTER: usize = 15;
+pub const MAX_IDS_PER_FILTER: usize = 100;
+
+/// A routine may run on one trigger or any of several schedules and Macro events.
+/// Not `Eq`: a `date_column` filter may test a number.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ActionTrigger {
+    Cron {
+        schedule: Schedule,
+        #[schema(value_type = String)]
+        timezone: Tz,
+    },
+    Events {
+        filters: EventFilters,
+    },
+    /// Fires once at `at`, or as soon as it is saved when `at` has passed.
+    Once {
+        #[serde(deserialize_with = "whole_seconds")]
+        at: DateTime<Utc>,
+    },
+    Multiple {
+        triggers: RoutineTriggers,
+    },
+    /// Runs when rows of a table reach the date in one of their columns
+    /// ([`super::due_rows`]). Stands alone: it can't join other triggers.
+    DateColumn(DateColumnTrigger),
+}
+
+/// An individual trigger in a routine's trigger list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RoutineTrigger {
+    Cron {
+        schedule: Schedule,
+        #[schema(value_type = String)]
+        timezone: Tz,
+    },
+    Events {
+        filters: EventFilters,
+    },
+    /// Fires once at `at`, or as soon as it is saved when `at` has passed.
+    Once {
+        #[serde(deserialize_with = "whole_seconds")]
+        at: DateTime<Utc>,
+    },
+}
+
+/// Once times keep whole seconds: dispatch is precise to about a second, and
+/// clients that edit a routine send its times back at that precision.
+fn whole_seconds<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<DateTime<Utc>, D::Error> {
+    Ok(DateTime::<Utc>::deserialize(deserializer)?.trunc_subsecs(0))
+}
+
+/// Bounded schedules and one combined set of event filters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(try_from = "Vec<RoutineTrigger>", into = "Vec<RoutineTrigger>")]
+pub struct RoutineTriggers(Vec<RoutineTrigger>);
+
+impl TryFrom<Vec<RoutineTrigger>> for RoutineTriggers {
+    type Error = &'static str;
+
+    fn try_from(triggers: Vec<RoutineTrigger>) -> Result<Self, Self::Error> {
+        if triggers.is_empty() || triggers.len() > 16 {
+            return Err("a routine needs between 1 and 16 triggers");
+        }
+        if triggers
+            .iter()
+            .filter(|t| matches!(t, RoutineTrigger::Events { .. }))
+            .count()
+            > 1
+        {
+            return Err("combine event selectors in one event trigger");
+        }
+        Ok(Self(triggers))
+    }
+}
+
+impl RoutineTriggers {
+    pub fn as_slice(&self) -> &[RoutineTrigger] {
+        &self.0
+    }
+}
+
+impl From<RoutineTriggers> for Vec<RoutineTrigger> {
+    fn from(triggers: RoutineTriggers) -> Self {
+        triggers.0
+    }
+}
+
+impl ActionTrigger {
+    pub fn event_filters(&self) -> Option<&EventFilters> {
+        match self {
+            Self::Events { filters } => Some(filters),
+            Self::Multiple { triggers } => triggers.0.iter().find_map(|trigger| match trigger {
+                RoutineTrigger::Events { filters } => Some(filters),
+                _ => None,
+            }),
+            _ => None,
+        }
+    }
+
+    pub fn has_schedule(&self) -> bool {
+        match self {
+            Self::Cron { .. } | Self::Once { .. } | Self::DateColumn(_) => true,
+            Self::Multiple { triggers } => triggers
+                .0
+                .iter()
+                .any(|t| matches!(t, RoutineTrigger::Cron { .. } | RoutineTrigger::Once { .. })),
+            Self::Events { .. } => false,
+        }
+    }
+
+    /// Whether any schedule fires more often than `MIN_SCHEDULE_INTERVAL`.
+    pub fn fires_too_often(&self, after: DateTime<Utc>) -> bool {
+        match self {
+            Self::Cron { schedule, timezone } => schedule.fires_too_often(*timezone, after),
+            Self::Multiple { triggers } => triggers.0.iter().any(|trigger| match trigger {
+                RoutineTrigger::Cron { schedule, timezone } => {
+                    schedule.fires_too_often(*timezone, after)
+                }
+                RoutineTrigger::Once { .. } | RoutineTrigger::Events { .. } => false,
+            }),
+            _ => false,
+        }
+    }
+
+    /// Every time a once trigger names.
+    pub fn once_times(&self) -> Vec<DateTime<Utc>> {
+        match self {
+            Self::Once { at } => vec![*at],
+            Self::Multiple { triggers } => triggers
+                .0
+                .iter()
+                .filter_map(|trigger| match trigger {
+                    RoutineTrigger::Once { at } => Some(*at),
+                    _ => None,
+                })
+                .collect(),
+            Self::Cron { .. } | Self::Events { .. } | Self::DateColumn(_) => Vec::new(),
+        }
+    }
+
+    /// The table a `date_column` trigger watches.
+    pub fn date_column(&self) -> Option<&DateColumnTrigger> {
+        match self {
+            Self::DateColumn(trigger) => Some(trigger),
+            _ => None,
+        }
+    }
+
+    /// The first upcoming firing across all schedules. Simultaneous firings
+    /// run once. A once trigger counts only while its time is still ahead.
+    /// A `date_column` trigger's firings come from its rows, not from here.
+    pub fn next_run_after(&self, after: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        let next = |schedule: &Schedule, timezone: Tz| schedule.next_firing_after(timezone, after);
+        let once = |at: DateTime<Utc>| (at > after).then_some(at);
+        match self {
+            Self::Cron { schedule, timezone } => next(schedule, *timezone),
+            Self::Once { at } => once(*at),
+            Self::Multiple { triggers } => triggers
+                .0
+                .iter()
+                .filter_map(|trigger| match trigger {
+                    RoutineTrigger::Cron { schedule, timezone } => next(schedule, *timezone),
+                    RoutineTrigger::Once { at } => once(*at),
+                    RoutineTrigger::Events { .. } => None,
+                })
+                .min(),
+            Self::Events { .. } | Self::DateColumn(_) => None,
+        }
+    }
+
+    /// The first firing of this trigger as saved at `now`. A once time that
+    /// has already passed is due at once, unless `fired` says it already ran.
+    pub fn first_run_at(
+        &self,
+        now: DateTime<Utc>,
+        fired: impl Fn(DateTime<Utc>) -> bool,
+    ) -> Option<DateTime<Utc>> {
+        // Due at once: its first check sets where it starts watching.
+        if matches!(self, Self::DateColumn(_)) {
+            return Some(now);
+        }
+        let overdue = self
+            .once_times()
+            .into_iter()
+            .filter(|at| *at <= now && !fired(*at))
+            .min();
+        overdue.or_else(|| self.next_run_after(now))
+    }
+}
+
+/// Closed allowlist: unknown names, deletions and ambiguous attribution are not
+/// selectors. Adding a broker variant does not automatically enable routines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+pub enum EventName {
+    #[serde(rename = "document.created")]
+    DocumentCreated,
+    #[serde(rename = "document.updated")]
+    DocumentUpdated,
+    #[serde(rename = "document.deleted")]
+    DocumentDeleted,
+    #[serde(rename = "task.created")]
+    TaskCreated,
+    #[serde(rename = "task.status_changed")]
+    TaskStatusChanged,
+    #[serde(rename = "task.priority_changed")]
+    TaskPriorityChanged,
+    #[serde(rename = "task.property_changed")]
+    TaskPropertyChanged,
+    #[serde(rename = "email.message_received")]
+    EmailMessageReceived,
+    #[serde(rename = "channel.created")]
+    ChannelCreated,
+    #[serde(rename = "channel.message_posted")]
+    ChannelMessagePosted,
+    #[serde(rename = "channel.mentioned")]
+    ChannelMentioned,
+    #[serde(rename = "channel.message_patched")]
+    ChannelMessagePatched,
+    #[serde(rename = "channel.message_attachment_created")]
+    ChannelMessageAttachmentCreated,
+    #[serde(rename = "call.started")]
+    CallStarted,
+    #[serde(rename = "call.ended")]
+    CallEnded,
+    /// A delivery from Macro's GitHub App; the filter's `github` selector narrows it.
+    #[serde(rename = "github")]
+    Github,
+    /// A database webhook added rows: one event per delivery. The filter
+    /// names the databases, and its `tables` may narrow them.
+    #[serde(rename = "database.rows_added")]
+    DatabaseRowsAdded,
+    /// A person, an API key or a workspace worker added rows to a table:
+    /// one event per write and table. Named like `database.rows_added`.
+    #[serde(rename = "database.row_added")]
+    DatabaseRowAdded,
+    /// A person, an API key or a workspace worker changed rows of a table:
+    /// one event per write and table. Named like `database.rows_added`.
+    #[serde(rename = "database.row_changed")]
+    DatabaseRowChanged,
+    /// Rows of a table reached the date in the column a `date_column`
+    /// trigger watches. Not an event a filter names: the trigger starts it.
+    #[serde(rename = "database.row_due")]
+    DatabaseRowDue,
+    /// A person added an entry to a pipeline: one event per write. The
+    /// filter names the pipelines.
+    #[serde(rename = "pipeline.entry_added")]
+    PipelineEntryAdded,
+    /// A person moved pipeline entries to another stage: one event per
+    /// write, carrying each entry's stage before and after. An entry
+    /// change that leaves its Stage alone is not one. The filter names the
+    /// pipelines.
+    #[serde(rename = "pipeline.stage_changed")]
+    PipelineStageChanged,
+}
+
+impl EventName {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DocumentCreated => "document.created",
+            Self::DocumentUpdated => "document.updated",
+            Self::DocumentDeleted => "document.deleted",
+            Self::TaskCreated => "task.created",
+            Self::TaskStatusChanged => "task.status_changed",
+            Self::TaskPriorityChanged => "task.priority_changed",
+            Self::TaskPropertyChanged => "task.property_changed",
+            Self::EmailMessageReceived => "email.message_received",
+            Self::ChannelCreated => "channel.created",
+            Self::ChannelMessagePosted => "channel.message_posted",
+            Self::ChannelMentioned => "channel.mentioned",
+            Self::ChannelMessagePatched => "channel.message_patched",
+            Self::ChannelMessageAttachmentCreated => "channel.message_attachment_created",
+            Self::CallStarted => "call.started",
+            Self::CallEnded => "call.ended",
+            Self::Github => "github",
+            Self::DatabaseRowsAdded => "database.rows_added",
+            Self::DatabaseRowAdded => "database.row_added",
+            Self::DatabaseRowChanged => "database.row_changed",
+            Self::DatabaseRowDue => "database.row_due",
+            Self::PipelineEntryAdded => "pipeline.entry_added",
+            Self::PipelineStageChanged => "pipeline.stage_changed",
+        }
+    }
+
+    pub const fn entity_type(self) -> EventEntityType {
+        match self {
+            Self::DocumentCreated
+            | Self::DocumentUpdated
+            | Self::DocumentDeleted
+            | Self::TaskCreated
+            | Self::TaskStatusChanged
+            | Self::TaskPriorityChanged
+            | Self::TaskPropertyChanged => EventEntityType::Document,
+            Self::EmailMessageReceived => EventEntityType::EmailThread,
+            Self::CallStarted | Self::CallEnded => EventEntityType::Call,
+            Self::ChannelCreated
+            | Self::ChannelMessagePosted
+            | Self::ChannelMentioned
+            | Self::ChannelMessagePatched
+            | Self::ChannelMessageAttachmentCreated => EventEntityType::Channel,
+            Self::Github => EventEntityType::GithubInstallation,
+            Self::DatabaseRowsAdded
+            | Self::DatabaseRowAdded
+            | Self::DatabaseRowChanged
+            | Self::DatabaseRowDue => EventEntityType::Database,
+            Self::PipelineEntryAdded | Self::PipelineStageChanged => EventEntityType::Pipeline,
+        }
+    }
+
+    /// Events from outside Macro: they carry their payload, take a payload
+    /// match, and stand alone in their filter.
+    const fn is_external(self) -> bool {
+        matches!(self, Self::Github)
+    }
+
+    /// Events that need named entities and a filter of their own. Rows
+    /// arrive from outside senders and can come in volume, so a routine
+    /// watches the databases it names, never every database it can see.
+    const fn needs_own_scope(self) -> bool {
+        self.is_row_event()
+    }
+
+    /// Events about a table's rows, which carry their row ids
+    /// ([`EventSource::DatabaseRows`]). A pipeline's entries are rows of
+    /// its table.
+    pub const fn is_row_event(self) -> bool {
+        self.takes_tables() || self.is_pipeline_event()
+    }
+
+    /// Row events of a database, whose filters may narrow by table.
+    const fn takes_tables(self) -> bool {
+        matches!(
+            self,
+            Self::DatabaseRowsAdded
+                | Self::DatabaseRowAdded
+                | Self::DatabaseRowChanged
+                | Self::DatabaseRowDue
+        )
+    }
+
+    /// Events about a pipeline's entries, which name the pipeline.
+    pub const fn is_pipeline_event(self) -> bool {
+        matches!(self, Self::PipelineEntryAdded | Self::PipelineStageChanged)
+    }
+
+    const fn has_message(self) -> bool {
+        matches!(
+            self,
+            Self::ChannelMessagePosted
+                | Self::ChannelMentioned
+                | Self::ChannelMessagePatched
+                | Self::ChannelMessageAttachmentCreated
+                | Self::EmailMessageReceived
+        )
+    }
+
+    /// Status and priority also match any-property selectors. The original
+    /// event ID still deduplicates routines that subscribe to both names.
+    pub const fn general_event(self) -> Option<Self> {
+        match self {
+            Self::TaskStatusChanged | Self::TaskPriorityChanged => Some(Self::TaskPropertyChanged),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventEntityType {
+    Document,
+    Channel,
+    EmailThread,
+    Call,
+    /// The GitHub App installation a delivery came through.
+    GithubInstallation,
+    Database,
+    /// A CRM pipeline, whose entries are rows of its table.
+    Pipeline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FilterValidationError {
+    #[error("expected between 1 and 32 filters")]
+    FilterCount,
+    #[error("expected between 1 and 15 event names per filter")]
+    EventCount,
+    #[error("expected at most 100 entity IDs per filter")]
+    IdCount,
+    #[error("github needs a filter of its own, without ids")]
+    ExternalEventMix,
+    #[error("a github filter needs a github selector, and only it takes one")]
+    GithubSelector,
+    #[error("only github filters take a payload match")]
+    PayloadMatch,
+    #[error(
+        "database.rows_added, database.row_added, database.row_changed, pipeline.entry_added and pipeline.stage_changed each need a filter of their own that names its databases or pipelines"
+    )]
+    DatabaseRowsScope,
+    #[error(
+        "only database.rows_added, database.row_added and database.row_changed filters take tables, at most 100"
+    )]
+    Tables,
+    #[error("a property selector needs task property change events that report its property")]
+    PropertyEvents,
+    #[error("database.row_due comes from a date_column trigger, not an event filter")]
+    DateColumnEvent,
+    #[error(transparent)]
+    PropertyValues(#[from] PropertyValuesError),
+    #[error(transparent)]
+    Github(#[from] GithubSelectorError),
+    #[error(transparent)]
+    Payload(#[from] PayloadMatchError),
+}
+
+/// An event name AND an entity ID must match within the same filter. A
+/// condition further requires the event's content to answer it with yes.
+///
+/// `github` comes from outside Macro and carries its payload: it stands
+/// alone in its filter, takes no ids, and may require
+/// exact payload values with `match`. A `github` filter narrows deliveries
+/// with its `github` selector.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+#[serde(try_from = "FilterInput")]
+pub struct EventFilter {
+    events: Vec<EventName>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Vec<String>>)]
+    ids: Option<Vec<Uuid>>,
+    /// Which GitHub deliveries match; required for, and only for, `github`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<GithubSelectorInput>)]
+    github: Option<GithubSelector>,
+    /// Exact tests on the payload, all of which must pass.
+    #[serde(rename = "match", skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Vec<PayloadConditionInput>>)]
+    payload: Option<PayloadConditions>,
+    /// Tables of the named databases whose rows match; only for
+    /// `database.rows_added`, `database.row_added` and
+    /// `database.row_changed`. Absent matches every table.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<Vec<String>>)]
+    tables: Option<Vec<Uuid>>,
+    /// The task property that must have changed, and the values it must gain.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    property: Option<PropertySelector>,
+    /// Yes/no question about the triggering content, e.g. "Is this email an
+    /// invoice?". The routine runs only when the answer is yes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, max_length = 500)]
+    condition: Option<YesNoQuestion>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FilterInput {
+    events: Vec<EventName>,
+    #[serde(default)]
+    ids: Option<Vec<Uuid>>,
+    #[serde(default)]
+    github: Option<GithubSelector>,
+    #[serde(default, rename = "match")]
+    payload: Option<PayloadConditions>,
+    #[serde(default)]
+    tables: Option<Vec<Uuid>>,
+    #[serde(default)]
+    property: Option<PropertySelector>,
+    #[serde(default)]
+    condition: Option<YesNoQuestion>,
+}
+
+impl TryFrom<FilterInput> for EventFilter {
+    type Error = FilterValidationError;
+
+    fn try_from(input: FilterInput) -> Result<Self, Self::Error> {
+        Self::new(input.events, input.ids)?
+            .with_condition(input.condition)
+            .with_tables(input.tables)?
+            .with_property(input.property)?
+            .with_external(input.github, input.payload)
+    }
+}
+
+impl EventFilter {
+    pub fn new(
+        mut events: Vec<EventName>,
+        mut ids: Option<Vec<Uuid>>,
+    ) -> Result<Self, FilterValidationError> {
+        if events.is_empty() || events.len() > MAX_EVENTS_PER_FILTER {
+            return Err(FilterValidationError::EventCount);
+        }
+        if events.contains(&EventName::DatabaseRowDue) {
+            return Err(FilterValidationError::DateColumnEvent);
+        }
+        if ids
+            .as_ref()
+            .is_some_and(|ids| ids.len() > MAX_IDS_PER_FILTER)
+        {
+            return Err(FilterValidationError::IdCount);
+        }
+        if events.iter().any(|name| name.is_external()) && (events.len() > 1 || ids.is_some()) {
+            return Err(FilterValidationError::ExternalEventMix);
+        }
+        if events.iter().any(|name| name.needs_own_scope())
+            && (events.len() > 1 || ids.as_ref().is_none_or(Vec::is_empty))
+        {
+            return Err(FilterValidationError::DatabaseRowsScope);
+        }
+        events.sort_unstable();
+        events.dedup();
+        if let Some(ids) = &mut ids {
+            ids.sort_unstable();
+            ids.dedup();
+        }
+        Ok(Self {
+            events,
+            ids,
+            github: None,
+            payload: None,
+            tables: None,
+            property: None,
+            condition: None,
+        })
+    }
+
+    /// Narrow a row event's filter to some of its databases' tables.
+    pub fn with_tables(mut self, tables: Option<Vec<Uuid>>) -> Result<Self, FilterValidationError> {
+        let Some(mut tables) = tables else {
+            return Ok(self);
+        };
+        let row_event = matches!(self.events.as_slice(), [name] if name.takes_tables());
+        if !row_event || tables.is_empty() || tables.len() > MAX_IDS_PER_FILTER {
+            return Err(FilterValidationError::Tables);
+        }
+        tables.sort_unstable();
+        tables.dedup();
+        self.tables = Some(tables);
+        Ok(self)
+    }
+
+    pub fn with_condition(mut self, condition: Option<YesNoQuestion>) -> Self {
+        self.condition = condition;
+        self
+    }
+
+    /// Narrow task property change events to one property and its new values.
+    pub fn with_property(
+        mut self,
+        property: Option<PropertySelector>,
+    ) -> Result<Self, FilterValidationError> {
+        let Some(property) = property else {
+            self.property = None;
+            return Ok(self);
+        };
+        let reporting_event = task_property_event_name(Some(property.definition_id()));
+        let reported = self
+            .events
+            .iter()
+            .all(|name| *name == reporting_event || *name == EventName::TaskPropertyChanged);
+        if !reported {
+            return Err(FilterValidationError::PropertyEvents);
+        }
+        self.property = Some(property.canonicalized()?);
+        Ok(self)
+    }
+
+    /// Attach the GitHub selector and payload match an external filter takes.
+    pub fn with_external(
+        mut self,
+        github: Option<GithubSelector>,
+        payload: Option<PayloadConditions>,
+    ) -> Result<Self, FilterValidationError> {
+        let is_github = self.events == [EventName::Github];
+        if is_github != github.is_some() {
+            return Err(FilterValidationError::GithubSelector);
+        }
+        if payload.is_some() && !self.events.iter().any(|name| name.is_external()) {
+            return Err(FilterValidationError::PayloadMatch);
+        }
+        self.github = github;
+        self.payload = payload;
+        Ok(self)
+    }
+
+    pub fn events(&self) -> &[EventName] {
+        &self.events
+    }
+
+    /// `None` matches every ID; `Some([])` matches nothing.
+    pub fn ids(&self) -> Option<&[Uuid]> {
+        self.ids.as_deref()
+    }
+
+    pub fn github(&self) -> Option<&GithubSelector> {
+        self.github.as_ref()
+    }
+
+    pub fn payload(&self) -> Option<&PayloadConditions> {
+        self.payload.as_ref()
+    }
+
+    /// `None` matches every table of the named databases.
+    pub fn tables(&self) -> Option<&[Uuid]> {
+        self.tables.as_deref()
+    }
+
+    pub fn property(&self) -> Option<&PropertySelector> {
+        self.property.as_ref()
+    }
+
+    pub fn condition(&self) -> Option<&YesNoQuestion> {
+        self.condition.as_ref()
+    }
+
+    pub fn accepts(&self, event: &EventReference) -> bool {
+        let name = event.event_name;
+        let named = self.events.contains(&name)
+            || name
+                .general_event()
+                .is_some_and(|general| self.events.contains(&general));
+        named
+            && match &event.source {
+                EventSource::Entity {
+                    entity_id,
+                    property_change,
+                    ..
+                } => {
+                    self.ids.as_ref().is_none_or(|ids| ids.contains(entity_id))
+                        && self
+                            .property
+                            .as_ref()
+                            .is_none_or(|selector| selector.accepts(property_change.as_ref()))
+                }
+                EventSource::Github(delivery) => {
+                    self.github
+                        .as_ref()
+                        .is_some_and(|selector| selector.accepts(delivery))
+                        && self.payload_accepts(delivery.payload.as_ref())
+                }
+                EventSource::DatabaseRows { database_id, rows } => {
+                    let named = rows.pipeline_id.unwrap_or(*database_id);
+                    self.ids.as_ref().is_some_and(|ids| ids.contains(&named))
+                        && self
+                            .tables
+                            .as_ref()
+                            .is_none_or(|tables| tables.contains(&rows.table_id))
+                }
+            }
+    }
+
+    fn payload_accepts(&self, payload: Option<&Value>) -> bool {
+        self.payload
+            .as_ref()
+            .is_none_or(|conditions| conditions.matches(payload))
+    }
+}
+
+/// Bounded nonempty OR of filters, canonicalized to remove duplicates.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(try_from = "Vec<EventFilter>", into = "Vec<EventFilter>")]
+pub struct EventFilters(Vec<EventFilter>);
+
+impl TryFrom<Vec<EventFilter>> for EventFilters {
+    type Error = FilterValidationError;
+
+    fn try_from(mut filters: Vec<EventFilter>) -> Result<Self, Self::Error> {
+        if filters.is_empty() || filters.len() > MAX_FILTERS {
+            return Err(FilterValidationError::FilterCount);
+        }
+        filters.sort_unstable();
+        filters.dedup();
+        Ok(Self(filters))
+    }
+}
+
+impl From<EventFilters> for Vec<EventFilter> {
+    fn from(filters: EventFilters) -> Self {
+        filters.0
+    }
+}
+
+impl EventFilters {
+    pub fn as_slice(&self) -> &[EventFilter] {
+        &self.0
+    }
+
+    /// Publication time comes only from the UUIDv7, never ingestion or metadata
+    /// timestamps. The activation boundary is inclusive.
+    pub fn matches(&self, event: &EventReference, activated_at: DateTime<Utc>) -> bool {
+        event.published_at() >= activated_at && self.0.iter().any(|filter| filter.accepts(event))
+    }
+
+    pub fn has_conditions(&self) -> bool {
+        self.0.iter().any(|filter| filter.condition.is_some())
+    }
+
+    /// What a run of this routine keeps of `event`: only routines that test
+    /// property changes keep them.
+    pub fn run_event(&self, event: &EventReference) -> EventReference {
+        let mut kept = event.clone();
+        let tests_properties = self.0.iter().any(|filter| filter.property.is_some());
+        if let (
+            false,
+            EventSource::Entity {
+                property_change, ..
+            },
+        ) = (tests_properties, &mut kept.source)
+        {
+            *property_change = None;
+        }
+        kept
+    }
+
+    pub fn watches_github(&self) -> bool {
+        self.0
+            .iter()
+            .any(|filter| filter.events.contains(&EventName::Github))
+    }
+
+    /// What a matching event must satisfy before its run starts. A matching
+    /// filter without a condition runs unconditionally; otherwise any one of
+    /// the matching filters' conditions is enough.
+    pub fn condition_requirement(&self, event: &EventReference) -> ConditionRequirement {
+        let mut conditions = Vec::new();
+        for filter in self.0.iter().filter(|filter| filter.accepts(event)) {
+            match &filter.condition {
+                None => return ConditionRequirement::Unconditional,
+                Some(condition) => conditions.push(condition.clone()),
+            }
+        }
+        conditions.sort_unstable();
+        conditions.dedup();
+        if conditions.is_empty() {
+            ConditionRequirement::Unconditional
+        } else {
+            ConditionRequirement::AnyOf(conditions)
+        }
+    }
+}
+
+/// Conditions an event must meet before a matching routine runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConditionRequirement {
+    Unconditional,
+    /// Distinct, nonempty; one yes is enough.
+    AnyOf(Vec<YesNoQuestion>),
+}
+
+/// A verified RFC UUIDv7 whose embedded publication timestamp is representable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Uuid", into = "Uuid")]
+pub struct EventId(Uuid);
+
+impl TryFrom<Uuid> for EventId {
+    type Error = EventRejection;
+
+    fn try_from(id: Uuid) -> Result<Self, Self::Error> {
+        // Check the RFC variant as well as the version nibble.
+        if id.get_version_num() != 7 || id.as_bytes()[8] & 0xc0 != 0x80 {
+            return Err(EventRejection::InvalidIdentity);
+        }
+        let timestamp = id.get_timestamp().ok_or(EventRejection::InvalidIdentity)?;
+        let (seconds, nanos) = timestamp.to_unix();
+        let seconds = i64::try_from(seconds).map_err(|_| EventRejection::InvalidIdentity)?;
+        DateTime::<Utc>::from_timestamp(seconds, nanos).ok_or(EventRejection::InvalidIdentity)?;
+        Ok(Self(id))
+    }
+}
+
+impl From<EventId> for Uuid {
+    fn from(id: EventId) -> Self {
+        id.0
+    }
+}
+
+impl EventId {
+    pub fn as_uuid(self) -> Uuid {
+        self.0
+    }
+
+    pub fn published_at(self) -> DateTime<Utc> {
+        let (seconds, nanos) = self.0.get_timestamp().expect("validated UUIDv7").to_unix();
+        DateTime::from_timestamp(seconds as i64, nanos).expect("validated publication timestamp")
+    }
+
+    /// The id of one of the references a single published event becomes,
+    /// for one of its tables and one event name. Runs deduplicate on their
+    /// event's id, so each reference needs its own; deriving it keeps a
+    /// redelivered event deduplicated. It keeps this id's timestamp, so it
+    /// is published at the same moment, and is a valid UUIDv7.
+    pub fn for_table(self, table_id: Uuid, name: EventName) -> Self {
+        let part = format!("{table_id}:{}", name.as_str());
+        let digest = Uuid::new_v5(&self.0, part.as_bytes());
+        let mut bytes = *digest.as_bytes();
+        // The first 48 bits are the UUIDv7 millisecond timestamp.
+        bytes[..6].copy_from_slice(&self.0.as_bytes()[..6]);
+        bytes[6] = (bytes[6] & 0x0f) | 0x70;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        Self(Uuid::from_bytes(bytes))
+    }
+}
+
+/// Durable context. A Macro event keeps no content, owner or full envelope:
+/// dispatch reads its content again, as the routine's owner. Its only actor is
+/// the GitHub account in a change source, which nothing else records. An
+/// external delivery has nothing to read again, so it keeps its payload.
+/// The entity kind and publication timestamp derive from the name and event ID.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "EventReferenceInput", into = "EventReferenceInput")]
+pub struct EventReference {
+    event_id: EventId,
+    event_name: EventName,
+    source: EventSource,
+}
+
+/// What an event is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EventSource {
+    /// A Macro entity, the message the event concerns, and what outside Macro
+    /// changed it.
+    Entity {
+        entity_id: Uuid,
+        message_id: Option<Uuid>,
+        change_source: Option<PropertyChangeSource>,
+        property_change: Option<PropertyChange>,
+    },
+    /// A delivery from Macro's GitHub App. Boxed: it carries its payload.
+    Github(Box<GithubWebhookReceived>),
+    /// Rows a database webhook added, or rows a person added to or changed
+    /// in a table. Ids only: the run reads the rows as the routine's owner.
+    DatabaseRows {
+        database_id: Uuid,
+        rows: DatabaseRows,
+    },
+}
+
+/// Most row ids one run carries. Rows past it are counted, not listed; the
+/// run reads them with its database tools.
+pub const MAX_ROW_IDS_PER_RUN: usize = 100;
+
+/// Where rows landed or changed, and which rows they are. A run that later
+/// events were folded into carries their rows too.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DatabaseRows {
+    pub table_id: Uuid,
+    /// The webhook whose delivery added the rows; set for, and only for,
+    /// `database.rows_added`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhook_id: Option<Uuid>,
+    pub row_ids: Vec<Uuid>,
+    /// Rows that arrived beyond [`MAX_ROW_IDS_PER_RUN`]; written only when set.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub more_rows: u64,
+    /// The pipeline whose entries the rows are; set for, and only for,
+    /// pipeline events.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pipeline_id: Option<Uuid>,
+    /// Each listed entry's stage before and after, for
+    /// `pipeline.stage_changed`; at most [`MAX_ROW_IDS_PER_RUN`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stage_changes: Vec<StageChange>,
+}
+
+/// One pipeline entry's move between stages, by the stages' labels; `None`
+/// is no stage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StageChange {
+    pub row_id: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
+}
+
+impl DatabaseRows {
+    /// How many rows arrived, listed or not.
+    pub fn row_count(&self) -> u64 {
+        self.row_ids.len() as u64 + self.more_rows
+    }
+
+    /// Fold a later delivery's rows into these, keeping at most
+    /// [`MAX_ROW_IDS_PER_RUN`] ids and counting the rest. Only rows of the
+    /// same table fold; false, and nothing changes, for another table.
+    pub fn absorb(&mut self, later: &DatabaseRows) -> bool {
+        if later.table_id != self.table_id || later.pipeline_id != self.pipeline_id {
+            return false;
+        }
+        let room = MAX_ROW_IDS_PER_RUN.saturating_sub(self.row_ids.len());
+        let listed = later.row_ids.len().min(room);
+        self.row_ids.extend_from_slice(&later.row_ids[..listed]);
+        let listed_rows = &later.row_ids[..listed];
+        self.stage_changes.extend(
+            later
+                .stage_changes
+                .iter()
+                .filter(|change| listed_rows.contains(&change.row_id))
+                .cloned(),
+        );
+        self.more_rows += (later.row_ids.len() - listed) as u64 + later.more_rows;
+        true
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EventReferenceInput {
+    event_id: EventId,
+    event_name: EventName,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    entity_id: Option<Uuid>,
+    /// Always written for Macro events, which predate external ones.
+    #[serde(default, skip_serializing_if = "skip_message_id")]
+    message_id: Option<Option<Uuid>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    github: Option<Box<GithubWebhookReceived>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    change_source: Option<PropertyChangeSource>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    database_rows: Option<DatabaseRows>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    property_change: Option<PropertyChange>,
+}
+
+fn skip_message_id(message_id: &Option<Option<Uuid>>) -> bool {
+    message_id.is_none()
+}
+
+impl TryFrom<EventReferenceInput> for EventReference {
+    type Error = EventRejection;
+
+    fn try_from(input: EventReferenceInput) -> Result<Self, Self::Error> {
+        let name = input.event_name;
+        if name.is_row_event() != input.database_rows.is_some() {
+            return Err(EventRejection::InvalidContext);
+        }
+        let source = match (input.entity_id, input.github) {
+            (Some(database_id), None) if name.is_row_event() => {
+                if input.message_id.flatten().is_some()
+                    || input.change_source.is_some()
+                    || input.property_change.is_some()
+                {
+                    return Err(EventRejection::InvalidContext);
+                }
+                let Some(rows) = input.database_rows else {
+                    return Err(EventRejection::InvalidContext);
+                };
+                if (name == EventName::DatabaseRowsAdded) != rows.webhook_id.is_some()
+                    || name.is_pipeline_event() != rows.pipeline_id.is_some()
+                    || (name != EventName::PipelineStageChanged && !rows.stage_changes.is_empty())
+                {
+                    return Err(EventRejection::InvalidContext);
+                }
+                EventSource::DatabaseRows { database_id, rows }
+            }
+            (Some(entity_id), None) if !name.is_external() => {
+                let message_id = input.message_id.flatten();
+                if name.has_message() != message_id.is_some() {
+                    return Err(EventRejection::InvalidContext);
+                }
+                EventSource::Entity {
+                    entity_id,
+                    message_id,
+                    change_source: input.change_source,
+                    property_change: input.property_change,
+                }
+            }
+            (None, Some(delivery))
+                if name == EventName::Github
+                    && input.change_source.is_none()
+                    && input.property_change.is_none() =>
+            {
+                EventSource::Github(delivery)
+            }
+            _ => return Err(EventRejection::InvalidContext),
+        };
+        Ok(Self {
+            event_id: input.event_id,
+            event_name: name,
+            source,
+        })
+    }
+}
+
+impl From<EventReference> for EventReferenceInput {
+    fn from(event: EventReference) -> Self {
+        let mut input = Self {
+            event_id: event.event_id,
+            event_name: event.event_name,
+            entity_id: None,
+            message_id: None,
+            github: None,
+            change_source: None,
+            database_rows: None,
+            property_change: None,
+        };
+        match event.source {
+            EventSource::Entity {
+                entity_id,
+                message_id,
+                change_source,
+                property_change,
+            } => {
+                input.entity_id = Some(entity_id);
+                input.message_id = Some(message_id);
+                input.change_source = change_source;
+                input.property_change = property_change;
+            }
+            EventSource::Github(delivery) => input.github = Some(delivery),
+            EventSource::DatabaseRows { database_id, rows } => {
+                input.entity_id = Some(database_id);
+                input.message_id = Some(None);
+                input.database_rows = Some(rows);
+            }
+        }
+        input
+    }
+}
+
+impl EventReference {
+    /// The rows of `rows.table_id` a `date_column` trigger found due.
+    pub fn rows_due(event_id: EventId, database_id: Uuid, rows: DatabaseRows) -> Self {
+        Self {
+            event_id,
+            event_name: EventName::DatabaseRowDue,
+            source: EventSource::DatabaseRows { database_id, rows },
+        }
+    }
+
+    pub fn event_id(&self) -> EventId {
+        self.event_id
+    }
+    pub fn event_name(&self) -> EventName {
+        self.event_name
+    }
+    pub fn entity_type(&self) -> EventEntityType {
+        self.event_name.entity_type()
+    }
+    pub fn source(&self) -> &EventSource {
+        &self.source
+    }
+    /// The Macro entity the event is about; None for external deliveries.
+    pub fn entity_id(&self) -> Option<Uuid> {
+        match self.source {
+            EventSource::Entity { entity_id, .. } => Some(entity_id),
+            // A pipeline event is about its pipeline, not the database behind it.
+            EventSource::DatabaseRows {
+                database_id,
+                ref rows,
+            } => Some(rows.pipeline_id.unwrap_or(database_id)),
+            EventSource::Github(_) => None,
+        }
+    }
+    pub fn message_id(&self) -> Option<Uuid> {
+        match self.source {
+            EventSource::Entity { message_id, .. } => message_id,
+            EventSource::Github(_) | EventSource::DatabaseRows { .. } => None,
+        }
+    }
+    pub fn change_source(&self) -> Option<&PropertyChangeSource> {
+        match &self.source {
+            EventSource::Entity { change_source, .. } => change_source.as_ref(),
+            EventSource::Github(_) | EventSource::DatabaseRows { .. } => None,
+        }
+    }
+    pub fn published_at(&self) -> DateTime<Utc> {
+        self.event_id.published_at()
+    }
+}
+
+/// Domain event payloads only; no broker keys, offsets, messages or clients.
+#[derive(Debug, Clone)]
+pub enum EventPayload {
+    Document(DocumentTopicEvent),
+    Channel(ChannelTopicEvent),
+    Message(MessageFact),
+    Property(PropertyTopicEvent),
+    Email(EmailTopicEvent),
+    Call(CallTopicEvent),
+    Github(GithubWebhookTopicEvent),
+    Database(DatabaseTopicEvent),
+}
+
+/// The message facts routines can trigger on, from `macro.messages`. Anything
+/// else on that topic arrives as [`MessageFact::Other`] and never triggers.
+#[derive(Debug, Clone)]
+pub enum MessageFact {
+    Posted(MessagePostedMetadata),
+    Mentioned(MessageMentionedMetadata),
+    Patched(MessagePatchedMetadata),
+    AttachmentCreated(MessageAttachmentCreatedMetadata),
+    Other,
+}
+
+/// Routines trigger on channel conversations only; other parents never match.
+fn channel_parent(parent: &MessageParent) -> Result<Uuid, EventRejection> {
+    match parent {
+        MessageParent::Channel(id) => Ok(*id),
+        _ => Err(EventRejection::UnsupportedEvent),
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct IncomingEvent {
+    pub event_id: Uuid,
+    pub schema_version: u8,
+    /// The routine whose run wrote this, from the signed token behind the
+    /// write; set even when the routine wrote as its owner.
+    pub routine_id: Option<Uuid>,
+    /// The code-mode invocation of an agent session the write was made in,
+    /// validated where the request was accepted; set for an agent's SDK
+    /// writes even though they are made as its person.
+    pub agent_correlation_id: Option<Uuid>,
+    pub payload: EventPayload,
+}
+
+/// Permanent rejection: consumers may advance after recording this disposition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum EventRejection {
+    #[error("unsupported event schema")]
+    UnsupportedSchema,
+    #[error("unsupported event name")]
+    UnsupportedEvent,
+    #[error("event attribution is not unambiguously human")]
+    UnsafeAttribution,
+    #[error("event identity is not a verifiable UUIDv7")]
+    InvalidIdentity,
+    #[error("invalid entity UUID")]
+    InvalidEntityId,
+    #[error("event context does not match its event name")]
+    InvalidContext,
+    #[error("event was written by a routine run")]
+    RoutineWrite,
+}
+
+/// Who may start a `database.row_added` or `database.row_changed` routine:
+/// a user acting for themselves, through any credential. That covers a
+/// person in the grid, an API key or an integration using one, and a
+/// workspace worker's run that a person, its inbound address or its
+/// schedule started, which writes as its person with no agent and no
+/// code-mode invocation, exactly as a person's own write arrives. Refused:
+/// no actor (internal writes), a bot actor or a write on someone's behalf
+/// (agents' tools, and a worker run an agent asked for, which writes as
+/// that agent for its person), and a write made inside an agent session's
+/// code-mode invocation (an agent's SDK writes, made as its person). A
+/// routine's write, a worker run a routine asked for included, was already
+/// refused by its `routine_id`.
+fn require_row_writer(
+    attribution: Option<&DatabaseAttribution>,
+    agent_correlation_id: Option<Uuid>,
+) -> Result<(), EventRejection> {
+    if agent_correlation_id.is_some() {
+        return Err(EventRejection::UnsafeAttribution);
+    }
+    let Some(attribution) = attribution else {
+        return Err(EventRejection::UnsafeAttribution);
+    };
+    require_human(Some(&attribution.actor), attribution.on_behalf_of.is_some())
+}
+
+/// The `database.row_added` and `database.row_changed` references one
+/// committed write becomes: one per table and name that has rows, each with
+/// its own derived id ([`EventId::for_table`]). Removed rows start nothing.
+/// A write that names no rows (older producers, schema changes) becomes none.
+/// A write past the event's row cap names only some rows: each reference
+/// carries the uncounted rest as `more_rows`, which may include rows of the
+/// other kind, so code reading it reads the table for the rest.
+fn changed_row_references(
+    event_id: EventId,
+    data: &DatabaseTablesChangedMetadata,
+) -> Vec<EventReference> {
+    let mut references = Vec::new();
+    for table in &data.tables {
+        let table_id = table.table_id.into_uuid();
+        for (name, kind) in [
+            (EventName::DatabaseRowAdded, ChangedRowKind::Added),
+            (EventName::DatabaseRowChanged, ChangedRowKind::Changed),
+        ] {
+            let row_ids: Vec<Uuid> = table
+                .rows
+                .iter()
+                .filter(|row| row.kind == kind)
+                .map(|row| row.row_id.into_uuid())
+                .collect();
+            if row_ids.is_empty() {
+                continue;
+            }
+            references.push(EventReference {
+                event_id: event_id.for_table(table_id, name),
+                event_name: name,
+                source: EventSource::DatabaseRows {
+                    database_id: data.database_id.into_uuid(),
+                    rows: DatabaseRows {
+                        table_id,
+                        webhook_id: None,
+                        row_ids,
+                        // The event counts what it didn't list, of any kind,
+                        // so this is at most how many more there are.
+                        more_rows: u64::from(table.more_rows),
+                        pipeline_id: None,
+                        stage_changes: Vec::new(),
+                    },
+                },
+            });
+        }
+    }
+    references
+}
+
+/// What one committed write did to a pipeline's entries, as the pipeline
+/// reads it: the rows [`TableVersionChange`](databases::domain::events::TableVersionChange)
+/// listed, each with whether the write touched its Stage and from what to
+/// what.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PipelineTableChange {
+    pub pipeline_id: Uuid,
+    pub table_id: Uuid,
+    pub rows: Vec<PipelineRowChange>,
+    /// Rows the write touched beyond those listed, of any kind.
+    pub more_rows: u64,
+}
+
+/// One entry a write touched.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PipelineRowChange {
+    pub row_id: Uuid,
+    pub kind: ChangedRowKind,
+    /// Set when the write touched the Stage column: the stage's label
+    /// before and after it (`None` for no stage).
+    pub stage: Option<(Option<String>, Option<String>)>,
+}
+
+/// The `pipeline.entry_added` and `pipeline.stage_changed` references one
+/// committed write to a pipeline's table becomes, like
+/// [`changed_row_references`]: an added row is an added entry, and a changed
+/// row is a stage change only when the write touched its Stage and the stage
+/// differs after it. A change that leaves the Stage alone is neither.
+pub fn pipeline_references(
+    event_id: EventId,
+    database_id: Uuid,
+    changes: &[PipelineTableChange],
+) -> Vec<EventReference> {
+    let mut references = Vec::new();
+    for change in changes {
+        let added: Vec<Uuid> = change
+            .rows
+            .iter()
+            .filter(|row| row.kind == ChangedRowKind::Added)
+            .map(|row| row.row_id)
+            .collect();
+        let moved: Vec<StageChange> = change
+            .rows
+            .iter()
+            .filter(|row| row.kind == ChangedRowKind::Changed)
+            .filter_map(|row| match &row.stage {
+                Some((from, to)) if from != to => Some(StageChange {
+                    row_id: row.row_id,
+                    from: from.clone(),
+                    to: to.clone(),
+                }),
+                _ => None,
+            })
+            .take(MAX_ROW_IDS_PER_RUN)
+            .collect();
+        for (name, row_ids, stage_changes) in [
+            (EventName::PipelineEntryAdded, added, Vec::new()),
+            (
+                EventName::PipelineStageChanged,
+                moved.iter().map(|change| change.row_id).collect(),
+                moved,
+            ),
+        ] {
+            if row_ids.is_empty() {
+                continue;
+            }
+            references.push(EventReference {
+                event_id: event_id.for_table(change.table_id, name),
+                event_name: name,
+                source: EventSource::DatabaseRows {
+                    database_id,
+                    rows: DatabaseRows {
+                        table_id: change.table_id,
+                        webhook_id: None,
+                        row_ids,
+                        more_rows: change.more_rows,
+                        pipeline_id: Some(change.pipeline_id),
+                        stage_changes,
+                    },
+                },
+            });
+        }
+    }
+    references
+}
+
+fn require_human(actor: Option<&Actor<'static>>, delegated: bool) -> Result<(), EventRejection> {
+    if !delegated && actor.is_some_and(|actor| actor.as_user().is_some()) {
+        Ok(())
+    } else {
+        Err(EventRejection::UnsafeAttribution)
+    }
+}
+
+fn document_actor(
+    actor: Option<&Actor<'static>>,
+    fallback: Option<&MacroUserIdStr<'static>>,
+    delegated: bool,
+) -> Result<(), EventRejection> {
+    if actor.is_some() || delegated {
+        require_human(actor, delegated)
+    } else if fallback.is_some() {
+        Ok(())
+    } else {
+        Err(EventRejection::UnsafeAttribution)
+    }
+}
+
+impl IncomingEvent {
+    /// Mentions belong to the mentioned user, inbound mail to its inbox owner,
+    /// a started call to who created it, and an ended call to who joined it.
+    /// Entity access is checked separately at admission and dispatch. These
+    /// audience restrictions never turn an event into an access grant.
+    pub fn is_for_owner(&self, owner: &MacroUserIdStr<'static>) -> bool {
+        match &self.payload {
+            EventPayload::Message(MessageFact::Mentioned(data)) => {
+                data.mentioned.entity_type == "user" && data.mentioned.entity_id == owner.as_ref()
+            }
+            EventPayload::Email(EmailTopicEvent::MessageReceived(data)) => &data.owner == owner,
+            EventPayload::Call(CallTopicEvent::Started(data)) => &data.created_by == owner,
+            EventPayload::Call(CallTopicEvent::RecordArchived(data)) => {
+                data.participants.contains(owner)
+            }
+            _ => true,
+        }
+    }
+
+    /// The committed database write this is, when it is one a person made
+    /// (the same check as [`Self::references`]): a pipeline reads it for
+    /// its entries. `None` for any other event, or a write no routine may
+    /// start from.
+    pub fn person_tables_changed(&self) -> Option<&DatabaseTablesChangedMetadata> {
+        let EventPayload::Database(DatabaseTopicEvent::TablesChanged(data)) = &self.payload else {
+            return None;
+        };
+        let eligible = self.schema_version == 1
+            && self.routine_id.is_none()
+            && EventId::try_from(self.event_id).is_ok()
+            && require_row_writer(data.attribution.as_ref(), self.agent_correlation_id).is_ok();
+        eligible.then_some(data)
+    }
+
+    /// The tables a committed database write touched; `None` for any other
+    /// event.
+    pub fn touched_tables(&self) -> Option<Vec<Uuid>> {
+        let EventPayload::Database(DatabaseTopicEvent::TablesChanged(data)) = &self.payload else {
+            return None;
+        };
+        // A storage consumer's write (a pipeline's entries) never woke
+        // date-column routines, and still doesn't.
+        if data.storage {
+            return None;
+        }
+        Some(
+            data.tables
+                .iter()
+                .map(|table| table.table_id.into_uuid())
+                .collect(),
+        )
+    }
+
+    /// Every reference this event becomes. Most events are one
+    /// ([`Self::normalize`]); a tables-changed event is one per table and
+    /// row event name that has rows, and may be none. Rejections are the
+    /// same as `normalize`'s, checked once for the whole event.
+    pub fn references(&self) -> Result<Vec<EventReference>, EventRejection> {
+        let EventPayload::Database(DatabaseTopicEvent::TablesChanged(data)) = &self.payload else {
+            return self.normalize().map(|reference| vec![reference]);
+        };
+        if self.schema_version != 1 {
+            return Err(EventRejection::UnsupportedSchema);
+        }
+        if self.routine_id.is_some() {
+            return Err(EventRejection::RoutineWrite);
+        }
+        let event_id = EventId::try_from(self.event_id)?;
+        require_row_writer(data.attribution.as_ref(), self.agent_correlation_id)?;
+        // A storage consumer's write (a pipeline's entries) is not a
+        // database row event: routines naming the backing database never
+        // ran on it, and still don't. Pipeline routines read it through
+        // `person_tables_changed`.
+        if data.storage {
+            return Ok(Vec::new());
+        }
+        Ok(changed_row_references(event_id, data))
+    }
+
+    /// The one reference an event becomes. Fail closed on attribution,
+    /// identity and schema. Wildcard arms are deliberate: future source
+    /// variants remain non-triggering by default. A tables-changed event,
+    /// which may become several, is read by [`Self::references`].
+    pub fn normalize(&self) -> Result<EventReference, EventRejection> {
+        // All currently supported source schemas are version 1. A producer
+        // version change requires reviewing eligibility before accepting it.
+        if self.schema_version != 1 {
+            return Err(EventRejection::UnsupportedSchema);
+        }
+        // Like agents' writes, a routine's never start routines, even when it
+        // writes as its owner: any routine, so two can't trigger each other.
+        if self.routine_id.is_some() {
+            return Err(EventRejection::RoutineWrite);
+        }
+        let event_id = EventId::try_from(self.event_id)?;
+        let mut change_source = None;
+        let mut property_change = None;
+        let (event_name, entity_id, message_id) = match &self.payload {
+            EventPayload::Document(event) => {
+                let (name, id) = match event {
+                    DocumentTopicEvent::Created(data) => {
+                        require_human(data.actor.as_ref(), data.on_behalf_of.is_some())?;
+                        let name = if data.sub_type == Some(DocumentSubType::Task) {
+                            EventName::TaskCreated
+                        } else {
+                            EventName::DocumentCreated
+                        };
+                        (name, &data.document_id)
+                    }
+                    DocumentTopicEvent::Deleted(data) => {
+                        document_actor(
+                            data.actor.as_ref(),
+                            data.actor_user_id.as_ref(),
+                            data.on_behalf_of.is_some(),
+                        )?;
+                        if data.sub_type == Some(DocumentSubType::Task) {
+                            return Err(EventRejection::UnsupportedEvent);
+                        }
+                        (EventName::DocumentDeleted, &data.document_id)
+                    }
+                    DocumentTopicEvent::Updated(data) => {
+                        if data.appearance_change.is_some() {
+                            return Err(EventRejection::UnsupportedEvent);
+                        }
+                        document_actor(
+                            data.actor.as_ref(),
+                            data.actor_user_id.as_ref(),
+                            data.on_behalf_of.is_some(),
+                        )?;
+                        (EventName::DocumentUpdated, &data.document_id)
+                    }
+                    _ => return Err(EventRejection::UnsupportedEvent),
+                };
+                let id = Uuid::parse_str(id).map_err(|_| EventRejection::InvalidEntityId)?;
+                (name, id, None)
+            }
+            EventPayload::Channel(event) => match event {
+                ChannelTopicEvent::Created(data) => {
+                    require_human(Some(&data.actor), data.on_behalf_of.is_some())?;
+                    (EventName::ChannelCreated, data.channel_id, None)
+                }
+                _ => return Err(EventRejection::UnsupportedEvent),
+            },
+            EventPayload::Message(fact) => match fact {
+                MessageFact::Posted(data) => {
+                    let channel_id = channel_parent(&data.parent)?;
+                    require_human(Some(&data.sender), data.triggered_by.is_some())?;
+                    (
+                        EventName::ChannelMessagePosted,
+                        channel_id,
+                        Some(data.message_id),
+                    )
+                }
+                MessageFact::Mentioned(data) => {
+                    let channel_id = channel_parent(&data.parent)?;
+                    require_human(Some(&data.sender), false)?;
+                    if data.mentioned.entity_type != "user" {
+                        return Err(EventRejection::UnsupportedEvent);
+                    }
+                    (
+                        EventName::ChannelMentioned,
+                        channel_id,
+                        Some(data.message_id),
+                    )
+                }
+                MessageFact::Patched(data) => {
+                    let channel_id = channel_parent(&data.parent)?;
+                    require_human(Some(&data.actor), false)?;
+                    (
+                        EventName::ChannelMessagePatched,
+                        channel_id,
+                        Some(data.message_id),
+                    )
+                }
+                MessageFact::AttachmentCreated(data) => {
+                    let channel_id = channel_parent(&data.parent)?;
+                    require_human(Some(&data.actor), false)?;
+                    (
+                        EventName::ChannelMessageAttachmentCreated,
+                        channel_id,
+                        Some(data.message_id),
+                    )
+                }
+                MessageFact::Other => return Err(EventRejection::UnsupportedEvent),
+            },
+            EventPayload::Property(event) => {
+                let task_event = task_property_event(event)?;
+                let id = Uuid::parse_str(task_event.entity_id)
+                    .map_err(|_| EventRejection::InvalidEntityId)?;
+                change_source = task_event.source;
+                property_change = task_event.change;
+                (task_event.name, id, None)
+            }
+            EventPayload::Email(EmailTopicEvent::MessageReceived(data)) => {
+                // The email domain emits this only for newly received mail,
+                // never sent messages, drafts or historical backfills.
+                if data.is_spam_or_trash {
+                    return Err(EventRejection::UnsupportedEvent);
+                }
+                (
+                    EventName::EmailMessageReceived,
+                    data.thread_id,
+                    Some(data.message_id),
+                )
+            }
+            EventPayload::Email(_) => return Err(EventRejection::UnsupportedEvent),
+            EventPayload::Call(CallTopicEvent::Started(data)) => {
+                // The creator is always a Macro account; the call is theirs.
+                (EventName::CallStarted, data.call_id, None)
+            }
+            EventPayload::Call(CallTopicEvent::RecordArchived(data)) => {
+                // A call ends when its people leave, not by anyone's action;
+                // it is theirs only if a Macro account joined it.
+                if data.participants.is_empty() {
+                    return Err(EventRejection::UnsafeAttribution);
+                }
+                (EventName::CallEnded, data.call_id, None)
+            }
+            EventPayload::Call(_) => return Err(EventRejection::UnsupportedEvent),
+            EventPayload::Github(GithubWebhookTopicEvent::Received(delivery)) => {
+                // Every event GitHub sends may trigger; its name only has to be one
+                // a selector could name. Bots are left to each filter.
+                if !github_selector::valid_event_name(&delivery.event) {
+                    return Err(EventRejection::UnsupportedEvent);
+                }
+                return Ok(EventReference {
+                    event_id,
+                    event_name: EventName::Github,
+                    source: EventSource::Github(Box::new(delivery.clone())),
+                });
+            }
+            EventPayload::Database(DatabaseTopicEvent::RowsAdded(data)) => {
+                // A webhook writes as the person who created it; the run is
+                // still the routine owner's, checked against the database.
+                return Ok(EventReference {
+                    event_id,
+                    event_name: EventName::DatabaseRowsAdded,
+                    source: EventSource::DatabaseRows {
+                        database_id: data.database_id.into_uuid(),
+                        rows: DatabaseRows {
+                            table_id: data.table_id.into_uuid(),
+                            webhook_id: Some(data.webhook_id),
+                            row_ids: data.rows.iter().map(|row| row.into_uuid()).collect(),
+                            more_rows: 0,
+                            pipeline_id: None,
+                            stage_changes: Vec::new(),
+                        },
+                    },
+                });
+            }
+            EventPayload::Database(_) => return Err(EventRejection::UnsupportedEvent),
+        };
+        Ok(EventReference {
+            event_id,
+            event_name,
+            source: EventSource::Entity {
+                entity_id,
+                message_id,
+                change_source,
+                property_change,
+            },
+        })
+    }
+}
+
+/// The event a change to this property publishes; `None` when several properties
+/// changed at once.
+fn task_property_event_name(definition_id: Option<Uuid>) -> EventName {
+    match definition_id {
+        Some(SystemPropertyKey::STATUS_UUID) => EventName::TaskStatusChanged,
+        Some(SystemPropertyKey::PRIORITY_UUID) => EventName::TaskPriorityChanged,
+        _ => EventName::TaskPropertyChanged,
+    }
+}
+
+struct TaskPropertyEvent<'event> {
+    name: EventName,
+    entity_id: &'event str,
+    source: Option<PropertyChangeSource>,
+    change: Option<PropertyChange>,
+}
+
+fn task_property_event(
+    event: &PropertyTopicEvent,
+) -> Result<TaskPropertyEvent<'_>, EventRejection> {
+    let (entity_type, entity_id, change, actor, fallback, delegated, source) = match event {
+        PropertyTopicEvent::EntityPropertyUpdated(data) => {
+            if data.value == data.previous_value {
+                return Err(EventRejection::UnsupportedEvent);
+            }
+            (
+                &data.entity_type,
+                data.entity_id.as_str(),
+                Some(PropertyChange::updated(
+                    data.property_definition_id,
+                    data.value.as_ref(),
+                    data.previous_value.as_ref(),
+                )),
+                data.actor.as_ref(),
+                data.actor_user_id.as_ref(),
+                data.on_behalf_of.is_some(),
+                data.source.clone(),
+            )
+        }
+        PropertyTopicEvent::EntityPropertyDeleted(data) => (
+            &data.entity_type,
+            data.entity_id.as_str(),
+            Some(PropertyChange::removed(data.property_definition_id)),
+            data.actor.as_ref(),
+            data.actor_user_id.as_ref(),
+            data.on_behalf_of.is_some(),
+            None,
+        ),
+        PropertyTopicEvent::EntityPropertiesCleared(data) => (
+            &data.entity_type,
+            data.entity_id.as_str(),
+            None,
+            data.actor.as_ref(),
+            data.actor_user_id.as_ref(),
+            data.on_behalf_of.is_some(),
+            None,
+        ),
+        _ => return Err(EventRejection::UnsupportedEvent),
+    };
+    // The properties domain resolves document subtypes before publishing.
+    if *entity_type != PropertyEntityType::Task {
+        return Err(EventRejection::UnsupportedEvent);
+    }
+    let name = task_property_event_name(change.as_ref().map(PropertyChange::definition_id));
+    // GitHub reports what happened to a pull request whether or not its account
+    // has a Macro user, so its status changes need no Macro actor. An actor that
+    // is present still has to be a person.
+    let from_github =
+        name == EventName::TaskStatusChanged && source.is_some() && actor.is_none() && !delegated;
+    if !from_github {
+        document_actor(actor, fallback, delegated)?;
+    }
+    Ok(TaskPropertyEvent {
+        name,
+        entity_id,
+        source,
+        change,
+    })
+}

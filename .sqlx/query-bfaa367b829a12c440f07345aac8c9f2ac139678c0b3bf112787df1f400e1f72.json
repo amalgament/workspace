@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO amalgament_agent_action_day (platform_org_id, day)\n            VALUES ($1, $2)\n            ON CONFLICT (platform_org_id, day) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfaa367b829a12c440f07345aac8c9f2ac139678c0b3bf112787df1f400e1f72"
+}

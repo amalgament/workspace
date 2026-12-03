@@ -1,0 +1,12 @@
+-- Amalgament: upstream's 20261025185037_create_mcp_overlays seeded 485 apps
+-- (and 20261029152749 added github) that would connect through each vendor's
+-- own MCP server instead of the connection provider. Reads skip an overlaid
+-- app, so existing connections to those apps and their shares would stop
+-- being read, and a newly made provider account for one would be deleted.
+-- Here every connection stays on the connection provider (owner decision,
+-- 2026-11-17), so no app is overlaid. Only migrations write this table:
+-- no service, job or screen adds a row, so every row present is a seeded
+-- one and all of them go. The table itself stays for upstream's code.
+-- Running this again changes nothing. No connection could have been made
+-- against an overlay between the migrations: they apply in the same run.
+DELETE FROM mcp_overlays;

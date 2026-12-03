@@ -1,0 +1,17 @@
+---
+title: ReadWorker
+description: >-
+  Read a worker's current version: its name, version number, code, manifest, and
+  whether the user may run it now.
+---
+
+# ReadWorker
+
+Read a worker's current version: its name, version number, code, manifest, and whether the user may run it now. Call it before EditWorker and pass the version it returns as baseVersion. Pass version to read an earlier version's code, such as the one a run used; its result says it is not the current one.
+
+## Parameters
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workerId` | string | Yes | The worker's id. |
+| `version` | integer | No | An earlier version to read instead of the current one, such as the one a run used. |

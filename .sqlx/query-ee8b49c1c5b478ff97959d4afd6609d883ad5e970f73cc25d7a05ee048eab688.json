@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            changed.channel_id AS \"channel_id!\",\n            changed.message_id AS \"message_id!\",\n            changed.changed_at AS \"changed_at!\"\n        FROM (\n            SELECT\n                parent_entity_id::uuid AS channel_id,\n                id AS message_id,\n                GREATEST(\n                    created_at,\n                    updated_at,\n                    edited_at AT TIME ZONE 'UTC',\n                    deleted_at AT TIME ZONE 'UTC'\n                ) AS changed_at\n            FROM comms_messages\n            WHERE parent_entity_type = 'channel'\n        ) changed\n        WHERE changed.changed_at >= $1\n          AND (\n              $2::timestamptz IS NULL\n              OR (changed.changed_at, changed.message_id) > ($2, $3::uuid)\n          )\n        ORDER BY changed.changed_at ASC, changed.message_id ASC\n        LIMIT $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "channel_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "changed_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "ee8b49c1c5b478ff97959d4afd6609d883ad5e970f73cc25d7a05ee048eab688"
+}

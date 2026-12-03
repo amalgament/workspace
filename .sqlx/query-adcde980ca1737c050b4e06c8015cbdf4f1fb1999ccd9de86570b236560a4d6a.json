@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO code_commits (project_id, sha, parent_sha, branch, message, author_user_id, via, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (project_id, sha) DO UPDATE SET message = EXCLUDED.message, author_user_id = EXCLUDED.author_user_id, via = EXCLUDED.via WHERE code_commits.via = 'recovered'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "adcde980ca1737c050b4e06c8015cbdf4f1fb1999ccd9de86570b236560a4d6a"
+}

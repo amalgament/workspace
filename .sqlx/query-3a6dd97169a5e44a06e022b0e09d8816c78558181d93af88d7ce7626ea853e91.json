@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE one_time_disconnects SET alerted_at = now()\n             WHERE user_id = $1 AND app_slug = $2 AND account_id = $3\n               AND alerted_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3a6dd97169a5e44a06e022b0e09d8816c78558181d93af88d7ce7626ea853e91"
+}

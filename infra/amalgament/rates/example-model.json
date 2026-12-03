@@ -1,0 +1,19 @@
+{
+  "version": "00000000-0000-7000-8000-000000000001",
+  "provider": "vercel",
+  "model": "example/example-model",
+  "effectiveAt": "2026-01-01T00:00:00Z",
+  "validUntil": "2026-04-01T00:00:00Z",
+  "source": "https://example.com/pricing",
+  "verifiedAt": "2026-01-01T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 1000000,
+    "outputPicoUsdPerToken": 4000000,
+    "cacheReadPicoUsdPerToken": 100000,
+    "cacheWritePicoUsdPerToken": 1000000,
+    "reasoningPicoUsdPerToken": 4000000
+  }
+}

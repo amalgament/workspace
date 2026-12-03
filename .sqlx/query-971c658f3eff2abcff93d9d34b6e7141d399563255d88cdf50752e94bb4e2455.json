@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH due AS (\n            SELECT p.link_id FROM email_link_sync_policy p\n            JOIN email_links l ON l.id = p.link_id\n            WHERE p.purchase_seen_at IS NULL AND l.deleting_at IS NULL\n              AND (p.cadence_checked_at IS NULL\n                OR p.cadence_checked_at <= now() - make_interval(secs => $2))\n            ORDER BY p.cadence_checked_at NULLS FIRST\n            LIMIT $1\n            FOR UPDATE OF p SKIP LOCKED\n        )\n        UPDATE email_link_sync_policy p SET cadence_checked_at = now()\n        FROM due, email_links l\n        WHERE p.link_id = due.link_id AND l.id = p.link_id\n        RETURNING p.link_id, l.macro_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "macro_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "971c658f3eff2abcff93d9d34b6e7141d399563255d88cdf50752e94bb4e2455"
+}

@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, team_id, database_id, table_id, name, kind, recipe, columns, rows,\n                      created_at, refreshed_at\n               FROM prospecting_lists WHERE team_id = $1 ORDER BY created_at DESC LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "table_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "recipe",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 7,
+        "name": "columns",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "rows",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "refreshed_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a63b9376014639827dc69c96b7696bd90b6abebed2d3adde86727151b8e89329"
+}

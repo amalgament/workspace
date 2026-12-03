@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE dashboard_entities\n             SET name = COALESCE($2, name), widgets = COALESCE($3, widgets), updated_at = now()\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6feae2ced768aba634e65ec3d73362e9a5a6f739a862136eeb5b0173a6af7fd4"
+}

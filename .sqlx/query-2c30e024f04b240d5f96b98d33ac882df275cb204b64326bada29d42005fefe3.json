@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_staff_cost_day AS d\n            SET outside_micros = d.outside_micros + $3::BIGINT\n            WHERE d.platform_user_id = $1 AND d.day = $2\n              AND amalgament_staff_usage_micros($1, $2) + d.outside_micros\n                  + d.prepaid_ai_micros + d.pending_ai_micros + $3::BIGINT <= $4::BIGINT\n            RETURNING d.outside_micros\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "outside_micros",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2c30e024f04b240d5f96b98d33ac882df275cb204b64326bada29d42005fefe3"
+}

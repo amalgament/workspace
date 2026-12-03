@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT event_id, event_context FROM scheduled_action_event_run\n            WHERE action_id = $1 AND event_id <> $2 AND state = 'pending'\n              AND event_context->>'event_name' = $5\n              AND event_context->>'entity_id' = $3\n              AND event_context->'database_rows'->>'table_id' = $4\n            ORDER BY admission_order DESC LIMIT 1\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "event_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "event_context",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "eac98c00a47b9af8d73393672e24716087c7cb9e35ca58d026732f5ecb5bb0f6"
+}

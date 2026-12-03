@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT requested.id AS \"id!\"\n        FROM unnest($3::uuid[]) AS requested(id)\n        WHERE support_full_access_covers($1, $2, requested.id)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0edc5ed59b411bb243c527a38585dc8f76566e1951e2660be0a4f8df385b84ff"
+}

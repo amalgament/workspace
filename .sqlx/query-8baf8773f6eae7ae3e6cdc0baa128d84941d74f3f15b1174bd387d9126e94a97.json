@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_team_controls (team_id, paused, changed_by) VALUES ($1, $2, $3)\n             ON CONFLICT (team_id)\n             DO UPDATE SET paused = EXCLUDED.paused, changed_by = EXCLUDED.changed_by,\n                           changed_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8baf8773f6eae7ae3e6cdc0baa128d84941d74f3f15b1174bd387d9126e94a97"
+}

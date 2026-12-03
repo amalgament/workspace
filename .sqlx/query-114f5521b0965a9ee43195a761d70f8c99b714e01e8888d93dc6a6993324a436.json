@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT minute_cost_nanos, stopped_at, billed_minutes, settled_at, charged_minor\n               FROM sandbox_time_stretch WHERE run_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "minute_cost_nanos",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "stopped_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 2,
+        "name": "billed_minutes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "settled_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "charged_minor",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "114f5521b0965a9ee43195a761d70f8c99b714e01e8888d93dc6a6993324a436"
+}

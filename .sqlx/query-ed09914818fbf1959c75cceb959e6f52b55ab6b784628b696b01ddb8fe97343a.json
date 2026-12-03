@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO site_ownership_tokens (team_id, site, token)\n               VALUES ($1, $2, $3)\n               ON CONFLICT (team_id, site) DO UPDATE SET token = site_ownership_tokens.token\n               RETURNING token",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "token",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ed09914818fbf1959c75cceb959e6f52b55ab6b784628b696b01ddb8fe97343a"
+}

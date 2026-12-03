@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO amalgament_launch_code\n                (code_hash, state_hash, platform_user_id, platform_org_id, macro_user_id, expires_at, purpose)\n            VALUES ($1, $2, $3, $4, $5, NOW() + make_interval(secs => $6), $7::text::amalgament_launch_purpose)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Float8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3be86f867f1c95b2173f9410edc743859e53ca2dc07b0f606c7b4193ff799de0"
+}

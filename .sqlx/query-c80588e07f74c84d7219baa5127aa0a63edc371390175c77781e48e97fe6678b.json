@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE code_projects p SET head_sha = $5, size_bytes = $6, updated_at = now() FROM code_drafts d WHERE p.team_id = $1 AND p.id = $2 AND p.deleted_at IS NULL AND p.head_sha = $4 AND d.project_id = p.id AND d.branch = $3 AND d.state = 'open' AND d.base_sha = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c80588e07f74c84d7219baa5127aa0a63edc371390175c77781e48e97fe6678b"
+}

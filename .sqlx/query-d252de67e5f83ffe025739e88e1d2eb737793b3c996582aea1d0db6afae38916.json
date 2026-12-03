@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE code_projects SET head_sha = $4, size_bytes = $5, updated_at = now() WHERE team_id = $1 AND id = $2 AND deleted_at IS NULL AND (head_sha IS NOT DISTINCT FROM $3 OR head_sha = $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d252de67e5f83ffe025739e88e1d2eb737793b3c996582aea1d0db6afae38916"
+}

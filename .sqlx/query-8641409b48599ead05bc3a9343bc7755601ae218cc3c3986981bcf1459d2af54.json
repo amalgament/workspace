@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH pruned AS (\n                   DELETE FROM custom_connection_calls\n                   WHERE connection_id = $1\n                     AND ((window_kind = 'minute'\n                           AND window_start < date_trunc('minute', now()) - interval '1 hour')\n                          OR (window_kind = 'day'\n                              AND window_start < date_trunc('day', now(), 'UTC') - interval '2 days'))\n               ),\n               minute AS (\n                   INSERT INTO custom_connection_calls (connection_id, window_kind, window_start, calls)\n                   VALUES ($1, 'minute', date_trunc('minute', now()), 1)\n                   ON CONFLICT (connection_id, window_kind, window_start)\n                   DO UPDATE SET calls = custom_connection_calls.calls + 1\n                   WHERE custom_connection_calls.calls < $2\n                   RETURNING 1 AS counted\n               ),\n               day AS (\n                   INSERT INTO custom_connection_calls (connection_id, window_kind, window_start, calls)\n                   SELECT $1, 'day', date_trunc('day', now(), 'UTC'), 1\n                   WHERE EXISTS (SELECT 1 FROM minute)\n                   ON CONFLICT (connection_id, window_kind, window_start)\n                   DO UPDATE SET calls = custom_connection_calls.calls + 1\n                   WHERE custom_connection_calls.calls < $3\n                   RETURNING 1 AS counted\n               )\n               SELECT EXISTS (SELECT 1 FROM minute) AS \"minute!\",\n                      EXISTS (SELECT 1 FROM day) AS \"day!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "minute!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "day!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "8641409b48599ead05bc3a9343bc7755601ae218cc3c3986981bcf1459d2af54"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_sync_policy SET interval_seconds = NULL,\n                    purchase_seen_at = CASE WHEN $2 THEN COALESCE(purchase_seen_at, now())\n                        ELSE purchase_seen_at END\n                WHERE link_id = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "396a59ef96c19fc10aae1db5fe569a673a6a3f4d81c61e23587267b7cba01225"
+}

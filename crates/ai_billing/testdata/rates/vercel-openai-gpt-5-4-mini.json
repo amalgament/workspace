@@ -1,0 +1,19 @@
+{
+  "version": "01a1dbd6-4824-721b-9570-b18bdbdb5123",
+  "provider": "vercel",
+  "model": "openai/gpt-5.4-mini",
+  "effectiveAt": "2026-11-14T00:00:00Z",
+  "validUntil": "2027-02-14T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models",
+  "verifiedAt": "2026-11-14T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 750000,
+    "outputPicoUsdPerToken": 4500000,
+    "cacheReadPicoUsdPerToken": 75000,
+    "cacheWritePicoUsdPerToken": 750000,
+    "reasoningPicoUsdPerToken": 4500000
+  }
+}

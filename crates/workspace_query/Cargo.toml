@@ -1,0 +1,48 @@
+[package]
+edition = "2024"
+name = "workspace_query"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# OpenAPI schemas for HTTP hosts that return query specs and results.
+schema = ["dep:utoipa"]
+# JSON schemas for agent tools that take query specs.
+json_schema = ["dep:schemars"]
+
+[dependencies]
+chrono = { workspace = true, features = ["serde"] }
+document_sub_type = { path = "../document_sub_type" }
+email = { path = "../email", default-features = false }
+filter_ast = { path = "../filter_ast" }
+item_filters = { path = "../item_filters", default-features = false }
+macro_user_id = { path = "../macro_user_id" }
+model-entity = { path = "../model-entity" }
+models_pagination = { path = "../models_pagination" }
+models_properties = { path = "../models_properties" }
+models_soup = { path = "../models_soup" }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+system_properties = { path = "../system_properties" }
+soup = { path = "../soup", default-features = false, features = ["ports"] }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+call = { path = "../call", default-features = false, features = ["ports"] }
+channels = { path = "../channels", features = ["list", "outbound"] }
+crm = { path = "../crm", default-features = false, features = ["ports"] }
+foreign_entity = { path = "../foreign_entity" }
+frecency = { path = "../frecency", features = ["outbound", "postgres"] }
+github_pull_requests = { path = "../github_pull_requests", default-features = false, features = ["outbound", "service"] }
+macro_db_migrator = { path = "../macro_db_migrator" }
+readonly_pool = { path = "../readonly_pool" }
+soup = { path = "../soup", default-features = false, features = ["outbound"] }
+sqlx = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

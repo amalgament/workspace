@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                DELETE FROM mcp_server_share_hidden\n                WHERE grantee_id = $1 AND owner_id = $2 AND server_url = $3\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f8809c4248fbfe56373deb68df2d61eb2e7abdf7e719e5f787220b04f5eb51a"
+}

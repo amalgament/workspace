@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT hostname, team_id, state, is_primary, custom_hostname_id,\n                        challenge_name, challenge_value, added_at, added_by\n                 FROM team_domains WHERE state = 'pending'\n                 ORDER BY added_at LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "hostname",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_primary",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "custom_hostname_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "challenge_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "challenge_value",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "added_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "added_by",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "011a5c117873adfb2d4e8a949956345e13ccd20ec4d196b2c52c3e47e11d6a9a"
+}

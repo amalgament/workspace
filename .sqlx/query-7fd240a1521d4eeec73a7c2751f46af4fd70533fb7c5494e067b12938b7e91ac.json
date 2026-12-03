@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_webhook_deliveries SET claims_key = false\n                     WHERE webhook_id = $1 AND idempotency_key = $2 AND claims_key\n                       AND key_source = 'body' AND received_at <= $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7fd240a1521d4eeec73a7c2751f46af4fd70533fb7c5494e067b12938b7e91ac"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM amalgament_expected_account\n         WHERE expected_at < now() - make_interval(secs => $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "227ea941b0ecaad24a16e1ba980401adb0196c48800991c8ac7a6f7deaed1591"
+}

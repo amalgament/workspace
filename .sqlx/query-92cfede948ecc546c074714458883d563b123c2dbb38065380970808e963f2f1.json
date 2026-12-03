@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calendar_outlook_work w SET next_run_at = now()\n        FROM calendar_accounts a WHERE a.email_link_id = $1 AND w.account_id = a.id\n            AND w.next_run_at > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92cfede948ecc546c074714458883d563b123c2dbb38065380970808e963f2f1"
+}

@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT ul.platform_user_id AS \"platform_user_id!\",\n                   tl.platform_org_id AS \"platform_org_id!\",\n                   ul.macro_user_id AS \"macro_user_id!\"\n            FROM ai_usage AS usage\n            JOIN amalgament_user_link AS ul ON ul.macro_user_id = usage.user_id\n            JOIN team_user AS tu ON tu.user_id = ul.macro_user_id\n            JOIN amalgament_team_link AS tl ON tl.macro_team_id = tu.team_id\n            WHERE usage.count_usage = TRUE\n              AND usage.amalgament_charge_batch_id IS NULL\n              AND NOT usage.amalgament_unbilled\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "platform_user_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_org_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "macro_user_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f42fb9e90d91a1fcf84a54129cd53f5fc7724c8fe417001c3d1ef46582dda4c8"
+}

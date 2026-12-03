@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action\n            SET due_through_at = $4, due_through_row = $5, due_through_revision = $3,\n                next_run_at = $6, updated_at = now(),\n                due_read_failed_at = CASE WHEN $9 THEN due_read_failed_at ELSE NULL END\n            WHERE id = $1 AND claim_token = $2 AND configuration_revision = $3\n              AND trigger_type = 'date_column'\n              AND (\n                  ($7::timestamptz IS NULL AND due_through_revision IS DISTINCT FROM $3)\n                  OR (due_through_revision = $3 AND due_through_at = $7 AND due_through_row = $8)\n              )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Timestamptz",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3719d3e143d54ca14388a83c0ccd3806965a38162544ab6e9527c6fde057bbe2"
+}

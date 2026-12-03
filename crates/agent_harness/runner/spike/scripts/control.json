@@ -1,0 +1,9 @@
+{
+  "prompts": [
+    {"text": "Hello"},
+    {"text": "[slow] Write me a long list of words.", "cancel_after_ms": 1500},
+    {"text": "[slow] Write another long list.", "cancel_after_ms": 1200, "steer": "Actually, what is 2+2?"},
+    {"text": "[slow] One more long list please.", "kill_after_ms": 1500},
+    {"text": "How many loans close this month in my workspace?", "rss": true}
+  ]
+}

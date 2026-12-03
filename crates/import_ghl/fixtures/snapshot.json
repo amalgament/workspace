@@ -1,0 +1,93 @@
+[
+  {
+    "users": [
+      { "id": "usr_olive1", "name": "Olive Owner", "firstName": "Olive", "lastName": "Owner", "email": "olive@example.com", "deleted": false },
+      { "id": "usr_gone1", "name": "Gone User", "email": "gone@example.com", "deleted": true }
+    ]
+  },
+  {
+    "customFields": [
+      { "id": "cf_loan1", "name": "Loan amount", "fieldKey": "contact.loan_amount", "dataType": "MONETORY", "model": "contact" },
+      { "id": "cf_rate1", "name": "Rate lock date", "fieldKey": "opportunity.rate_lock_date", "dataType": "DATE", "model": "opportunity" }
+    ]
+  },
+  {
+    "pipelines": [
+      {
+        "id": "pipe_loans1",
+        "name": "Loans",
+        "stages": [
+          { "id": "stage_closed1", "name": "Closed", "position": 2 },
+          { "id": "stage_new1", "name": "New lead", "position": 0 },
+          { "id": "stage_app1", "name": "Application", "position": 1 }
+        ],
+        "locationId": "loc_test1"
+      }
+    ]
+  },
+  {
+    "businesses": [
+      { "id": "biz_acme1", "name": "Acme Realty", "website": "acme-realty.example", "phone": "+15550100", "city": "Denver", "locationId": "loc_test1" }
+    ]
+  },
+  {
+    "contacts": [
+      {
+        "id": "con_wile1",
+        "locationId": "loc_test1",
+        "contactName": "Wile Coyote",
+        "firstName": "Wile",
+        "lastName": "Coyote",
+        "email": "wile@acme-realty.example",
+        "phone": "+15550101",
+        "companyName": "Acme Realty",
+        "businessId": "biz_acme1",
+        "assignedTo": "usr_olive1",
+        "source": "Website form",
+        "dateAdded": "2026-03-01T09:31:30.255Z",
+        "tags": ["refi", " first-time buyer "],
+        "dnd": false,
+        "dndSettings": { "SMS": { "status": "active", "message": "", "code": "" }, "Email": { "status": "inactive" }, "Call": { "status": "permanent" } },
+        "customFields": [ { "id": "cf_loan1", "value": 450000 }, { "id": "cf_unknown1", "value": "" } ]
+      }
+    ],
+    "meta": { "total": 2, "nextPageUrl": "https://services.leadconnectorhq.com/contacts/?locationId=loc_test1&startAfter=1740821490255&startAfterId=con_wile1", "startAfterId": "con_wile1", "startAfter": 1740821490255, "currentPage": 1, "nextPage": 2 }
+  },
+  {
+    "contacts": [
+      { "id": "con_road1", "locationId": "loc_test1", "firstName": "Road", "lastName": "Runner", "email": null, "tags": [], "customFields": [] }
+    ],
+    "meta": { "total": 2, "nextPageUrl": null, "startAfterId": null, "startAfter": null, "currentPage": 2, "nextPage": null }
+  },
+  {
+    "opportunities": [
+      {
+        "id": "opp_refi1",
+        "name": "Coyote refinance",
+        "monetaryValue": 450000,
+        "pipelineId": "pipe_loans1",
+        "pipelineStageId": "stage_app1",
+        "assignedTo": "usr_olive1",
+        "status": "open",
+        "source": "Referral",
+        "contactId": "con_wile1",
+        "locationId": "loc_test1",
+        "contact": { "id": "con_wile1", "name": "Wile Coyote", "email": "wile@acme-realty.example" },
+        "customFields": [ { "id": "cf_rate1", "fieldValue": "2026-04-15" } ]
+      }
+    ],
+    "meta": { "total": 1, "nextPageUrl": null, "startAfterId": "opp_refi1", "startAfter": 1740821490255, "currentPage": 1, "nextPage": null }
+  },
+  {
+    "notes": [
+      { "id": "note_1", "body": "Prefers a 15 year term.", "userId": "usr_olive1", "dateAdded": "2026-03-02T12:02:11.285Z", "contactId": "con_wile1" }
+    ]
+  },
+  {
+    "tasks": [
+      { "id": "task_1", "title": "Collect pay stubs", "body": "Last two months", "assignedTo": "usr_olive1", "dueDate": "2026-03-09T02:30:00.000Z", "completed": false, "contactId": "con_wile1" }
+    ]
+  },
+  { "notes": [] },
+  { "tasks": [ { "id": "task_2", "title": "Intro call", "completed": true, "contactId": "con_road1" } ] }
+]

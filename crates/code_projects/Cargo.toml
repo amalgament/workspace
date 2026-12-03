@@ -1,0 +1,48 @@
+[package]
+name = "code_projects"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+postgres = ["dep:sqlx", "dep:entity_access", "dep:entity_access_db_utils", "dep:model-entity"]
+inbound = ["dep:axum", "dep:macro_authorization", "dep:macro_user_id", "dep:entity_access", "entity_access/inbound"]
+ai_tools = ["dep:ai_toolset", "dep:schemars", "dep:anyhow", "dep:entity_access", "dep:macro_user_id"]
+
+[dependencies]
+async-trait = { workspace = true }
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+entity_access = { path = "../entity_access", default-features = false, features = ["ports"], optional = true }
+entity_access_db_utils = { path = "../entity_access_db_utils", optional = true }
+hex = { workspace = true }
+macro_authorization = { path = "../macro_authorization", optional = true, default-features = false, features = ["axum", "outbound"] }
+macro_user_id = { path = "../macro_user_id", optional = true }
+macro_tower_layers = { path = "../macro_tower_layers" }
+model-entity = { path = "../model-entity", optional = true }
+regex = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+rustix = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, optional = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["process", "fs", "io-util", "rt", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+code_execution = { path = "../code_execution" }
+macro_db_migrator = { path = "../macro_db_migrator" }
+tower = { workspace = true, features = ["util"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "sync"] }

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO amalgament_user_link (platform_user_id, macro_user_id) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9adf1bf866e11bea4ab1bebd62614460ab0c26250d83d830fe8ab6091f8714c6"
+}

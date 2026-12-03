@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_stretch\n               SET started_at = COALESCE(started_at, $3), instance_id = $2,\n                   last_alive_at = GREATEST(last_alive_at, $3)\n               WHERE run_id = $1 AND stopped_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8956b41669cad3d9867986534aad41fcfee5b4beadc52c7d8a9c67c757896723"
+}

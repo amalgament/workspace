@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO crm_feed_requests (team_id, pipeline_id, idempotency_key, response)\n             VALUES ($1, $2, $3, $4)\n             ON CONFLICT (team_id, pipeline_id, idempotency_key)\n             DO UPDATE SET response = EXCLUDED.response, created_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5af18e4eea609a4b3f20286ad39f7c2b4852973e3f9ebd83b932924be2bbcc1"
+}

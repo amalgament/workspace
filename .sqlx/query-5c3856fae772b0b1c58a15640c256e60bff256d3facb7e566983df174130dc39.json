@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM worker_webhook_deliveries\n             WHERE received_at < $1 AND outcome NOT IN ('queued', 'starting')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5c3856fae772b0b1c58a15640c256e60bff256d3facb7e566983df174130dc39"
+}

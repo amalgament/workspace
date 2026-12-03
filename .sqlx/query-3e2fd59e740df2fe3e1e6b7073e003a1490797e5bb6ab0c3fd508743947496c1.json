@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT toolkit, connected_account_id, composio_user_id\n        FROM email_link_composio_accounts WHERE link_id = $1 ORDER BY toolkit",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "toolkit",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "connected_account_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "composio_user_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3e2fd59e740df2fe3e1e6b7073e003a1490797e5bb6ab0c3fd508743947496c1"
+}

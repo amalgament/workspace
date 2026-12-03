@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM worker_runs WHERE id = ANY($1) AND status = 'busy'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "09529f1b93f055c19272bcb5c0d55bf4552405a4409f1cfcaceb5a177b3ff6cb"
+}

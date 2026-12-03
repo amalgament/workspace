@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT stage.id AS \"stage_id!\", count(*) AS \"records!\"\n               FROM entity_properties ep\n               JOIN crm_companies c ON c.id::text = ep.entity_id AND c.team_id = $1\n               CROSS JOIN LATERAL jsonb_array_elements_text(ep.values -> 'value') AS stage(id)\n               WHERE ep.entity_type = 'COMPANY'\n                 AND ep.property_definition_id = $2\n                 AND ep.values ->> 'type' = 'SelectOption'\n                 AND stage.id = ANY($3)\n               GROUP BY stage.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "stage_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "records!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "fecf1d68de496231b6996002136bb421fe382cc83344c8bc079fb8ecfc1ee790"
+}

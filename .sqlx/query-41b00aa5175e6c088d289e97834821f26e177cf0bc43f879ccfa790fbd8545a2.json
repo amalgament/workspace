@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT connected_account_id FROM email_link_composio_accounts\n        WHERE link_id = $1 AND toolkit = $2 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "connected_account_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "41b00aa5175e6c088d289e97834821f26e177cf0bc43f879ccfa790fbd8545a2"
+}

@@ -1,0 +1,6 @@
+{
+  "prompts": [
+    {"text": "hello"},
+    {"text": "hello", "sleep_before_ms": 8000}
+  ]
+}

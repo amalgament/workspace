@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE ai_usage SET amalgament_unbilled = TRUE\n            WHERE user_id = $1\n              AND amalgament_charge_batch_id IS NULL\n              AND NOT amalgament_unbilled\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "35a35f097dee7cdc4690c0003f175023025dcbed55c09efc4f586a48e52c0730"
+}

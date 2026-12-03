@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT tu.team_id,\n                EXISTS (SELECT 1 FROM amalgament_staff_seat s WHERE s.macro_user_id = tu.user_id)\n                    AS \"staff_seat!\"\n            FROM team_user tu\n            WHERE tu.user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "staff_seat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "f1eb3d9c8d5cff1eaaef579cd20e5f8712836579b6d3d37044d64fdfe611ed94"
+}

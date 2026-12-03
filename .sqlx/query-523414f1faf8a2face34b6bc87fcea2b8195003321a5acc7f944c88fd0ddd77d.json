@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(interval_seconds, $2) AS \"interval!\", consecutive_failures\n        FROM email_link_sync_policy WHERE link_id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "interval!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "consecutive_failures",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "523414f1faf8a2face34b6bc87fcea2b8195003321a5acc7f944c88fd0ddd77d"
+}

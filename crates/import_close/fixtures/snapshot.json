@@ -1,0 +1,58 @@
+[
+  {
+    "data": [ { "id": "user_aaa1", "first_name": "Olive", "last_name": "Owner", "email": "owner.one@example.com" } ],
+    "has_more": false
+  },
+  {
+    "data": [
+      {
+        "id": "pipe_sales1",
+        "organization_id": "orga_test1",
+        "name": "Sales",
+        "statuses": [
+          { "id": "stat_active1", "label": "Demo booked", "type": "active" },
+          { "id": "stat_won1", "label": "Won", "type": "won" }
+        ]
+      }
+    ]
+  },
+  {
+    "data": [
+      {
+        "id": "lead_acme1",
+        "display_name": "Acme Anvils",
+        "url": "https://acme-anvils.example",
+        "contacts": [
+          { "id": "cont_wile1", "name": "Wile Coyote", "emails": [ { "type": "office", "email": "wile@acme-anvils.example" } ] }
+        ],
+        "custom": { "Lead source": "Trade show", "Seats": 25, "Empty": null }
+      }
+    ],
+    "has_more": true
+  },
+  {
+    "data": [
+      { "id": "lead_globex1", "display_name": "Globex Example", "url": null, "contacts": [ { "id": "cont_hank1", "name": "", "emails": [] } ], "custom": {} }
+    ],
+    "has_more": false
+  },
+  {
+    "data": [
+      {
+        "id": "oppo_restock1",
+        "lead_id": "lead_acme1",
+        "lead_name": "Acme Anvils",
+        "contact_id": "cont_wile1",
+        "pipeline_id": "pipe_sales1",
+        "status_id": "stat_won1",
+        "status_type": "won",
+        "value": 1250050,
+        "value_currency": "USD",
+        "date_won": "2026-03-31",
+        "user_id": "user_aaa1",
+        "note": "Restock order"
+      }
+    ],
+    "has_more": false
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE site_browser_days\n               SET used_ms = GREATEST(used_ms - $3 + $4, 0)\n               WHERE team_id = $1 AND day = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b879a89b2edaaa1419fab1884f6589188777aa8c0f168dad1b0001a5a71038e"
+}

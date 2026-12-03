@@ -1,0 +1,51 @@
+[package]
+name = "prospecting"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = []
+# The AI and MCP tools, a driving adapter for the agent loop.
+ai_tools = ["dep:ai_toolset", "dep:anyhow"]
+# The /prospecting HTTP routes.
+axum = ["dep:axum", "dep:macro_authorization"]
+
+[dependencies]
+ai_billing = { path = "../ai_billing" }
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait.workspace = true
+axum = { workspace = true, optional = true }
+macro_authorization = { path = "../macro_authorization", default-features = false, features = [
+  "axum",
+], optional = true }
+chrono.workspace = true
+databases = { path = "../databases", default-features = false, features = ["ports"] }
+entity_access_db_utils = { path = "../entity_access_db_utils" }
+models_databases = { path = "../models_databases" }
+models_properties = { path = "../models_properties" }
+sqlx.workspace = true
+futures.workspace = true
+macro_user_id = { path = "../macro_user_id" }
+macro_uuid = { path = "../macro_uuid" }
+rootcause.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+strum.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+treg_client = { path = "../treg_client" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio.workspace = true
+wiremock.workspace = true
+# The end-to-end run against fake treg and platform servers
+# (tests/fake_treg_run.rs): the real list store, databases and funding.
+authentication_service_client = { path = "../authentication_service_client" }
+databases = { path = "../databases", features = ["postgres"] }
+entity_access = { path = "../entity_access", default-features = false, features = ["outbound"] }
+macro_db_migrator = { path = "../macro_db_migrator" }
+macro_event_broker = { path = "../macro_event_broker", default-features = false }

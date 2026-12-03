@@ -1,0 +1,75 @@
+[
+  {
+    "data": [
+      { "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "workspace_member_id": "22222222-2222-4222-8222-222222222222" }, "first_name": "Olive", "last_name": "Owner", "email_address": "owner.one@example.com", "access_level": "admin" }
+    ]
+  },
+  {
+    "data": [
+      { "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o1", "attribute_id": "a1", "status_id": "33333333-3333-4333-8333-333333333331" }, "title": "Lead", "is_archived": false },
+      { "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o1", "attribute_id": "a1", "status_id": "33333333-3333-4333-8333-333333333332" }, "title": "Won", "is_archived": false },
+      { "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o1", "attribute_id": "a1", "status_id": "33333333-3333-4333-8333-333333333333" }, "title": "Old stage", "is_archived": true }
+    ]
+  },
+  {
+    "data": [
+      { "api_slug": "name", "title": "Name", "type": "text", "is_system_attribute": true },
+      { "api_slug": "domains", "title": "Domains", "type": "domain", "is_system_attribute": true },
+      { "api_slug": "tier", "title": "Customer tier", "type": "select", "is_system_attribute": false }
+    ]
+  },
+  {
+    "data": [
+      {
+        "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o2", "record_id": "44444444-4444-4444-8444-444444444441" },
+        "web_url": "https://app.attio.com/example/company/44444444-4444-4444-8444-444444444441",
+        "values": {
+          "name": [ { "value": "Acme Anvils", "attribute_type": "text" } ],
+          "domains": [ { "domain": "acme-anvils.example", "root_domain": "acme-anvils.example", "attribute_type": "domain" } ],
+          "tier": [ { "option": { "id": { "option_id": "x" }, "title": "Gold" }, "attribute_type": "select" } ]
+        }
+      }
+    ]
+  },
+  {
+    "data": [
+      { "api_slug": "name", "title": "Name", "is_system_attribute": true },
+      { "api_slug": "favorite_anvil", "title": "Favorite anvil", "is_system_attribute": false }
+    ]
+  },
+  {
+    "data": [
+      {
+        "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o3", "record_id": "55555555-5555-4555-8555-555555555551" },
+        "values": {
+          "name": [ { "first_name": "Wile", "last_name": "Coyote", "full_name": "Wile Coyote", "attribute_type": "personal-name" } ],
+          "email_addresses": [ { "email_address": "wile@acme-anvils.example", "attribute_type": "email-address" } ],
+          "company": [ { "target_object": "companies", "target_record_id": "44444444-4444-4444-8444-444444444441", "attribute_type": "record-reference" } ],
+          "favorite_anvil": [ { "value": "Heavy", "attribute_type": "text" } ]
+        }
+      }
+    ]
+  },
+  {
+    "data": [
+      { "api_slug": "name", "title": "Deal name", "is_system_attribute": true },
+      { "api_slug": "renewal_quarter", "title": "Renewal quarter", "is_system_attribute": false }
+    ]
+  },
+  {
+    "data": [
+      {
+        "id": { "workspace_id": "11111111-1111-4111-8111-111111111111", "object_id": "o4", "record_id": "66666666-6666-4666-8666-666666666661" },
+        "values": {
+          "name": [ { "value": "Acme anvil restock" } ],
+          "stage": [ { "status": { "id": { "status_id": "33333333-3333-4333-8333-333333333332" }, "title": "Won" }, "attribute_type": "status" } ],
+          "value": [ { "currency_value": 12500.5, "currency_code": "USD", "attribute_type": "currency" } ],
+          "owner": [ { "referenced_actor_type": "workspace-member", "referenced_actor_id": "22222222-2222-4222-8222-222222222222" } ],
+          "associated_company": [ { "target_object": "companies", "target_record_id": "44444444-4444-4444-8444-444444444441" } ],
+          "associated_people": [ { "target_object": "people", "target_record_id": "55555555-5555-4555-8555-555555555551" } ],
+          "renewal_quarter": [ { "value": "Q2" } ]
+        }
+      }
+    ]
+  }
+]

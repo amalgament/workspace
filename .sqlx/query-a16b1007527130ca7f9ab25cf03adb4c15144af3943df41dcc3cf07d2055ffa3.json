@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO user_agent_coding_preferences (user_id, ask_first, modified_at)\n            VALUES ($1, $2, NOW())\n            ON CONFLICT (user_id) DO UPDATE\n            SET ask_first = EXCLUDED.ask_first,\n                modified_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a16b1007527130ca7f9ab25cf03adb4c15144af3943df41dcc3cf07d2055ffa3"
+}

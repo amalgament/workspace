@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_webhooks SET last_delivery_at = now(), last_delivery_outcome = $2\n             WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1403a7d8d1600cf498158c673e60336291dfb9d157222c37e9af9f3178fe3b5d"
+}

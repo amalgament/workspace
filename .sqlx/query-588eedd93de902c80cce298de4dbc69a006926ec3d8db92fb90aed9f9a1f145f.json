@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE crm_contacts SET name = $3\n         WHERE id = $2 AND team_id = $1 AND name IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "588eedd93de902c80cce298de4dbc69a006926ec3d8db92fb90aed9f9a1f145f"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE ai_financial_invocation SET funding_acknowledged = true\n               WHERE invocation_id = $1 AND finalization IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ea9d35ffbf8ac10d61e768b390b3498965f4b01a4f4c54627d24fab65555282"
+}

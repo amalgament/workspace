@@ -1,0 +1,1680 @@
+import { brand } from '@core/constant/brand';
+import { fetchToken } from '@core/util/fetchWithToken';
+import type { NormalizedCacheExchangeOptions } from '@graphql-cache/exchange/normalized-cache-exchange';
+import type { CacheHost } from '@graphql-cache/host/types';
+import type { BrowserTursoCacheRolloutDecision } from '@graphql-cache/rollout-policy';
+import type { Operation } from '@urql/core';
+import { parse } from 'graphql';
+import { err, ok } from 'neverthrow';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  ChannelListItemFieldsFragment,
+  ChannelListNotificationFieldsFragment,
+  GraphqlSoupEntityType,
+  SoupItemFieldsFragment,
+} from './graphql/generated/graphql';
+
+it.each(['view', 'comment', 'edit'] as const)(
+  'preserves %s access on request and grant notifications',
+  async (level) => {
+    const { mapGraphqlNotification } = await import('./graphql-soup');
+    const base = {
+      __typename: 'GraphqlNotification' as const,
+      id: 'access-notification',
+      entityId: 'document',
+      entityType: 'DOCUMENT' as const,
+      targetEntityType: 'DOCUMENT' as const,
+      state: 'UNSEEN' as const,
+      sent: true,
+      senderId: 'owner',
+      viewedAt: null,
+      createdAt: '2026-10-15T10:00:00Z',
+      updatedAt: '2026-10-15T10:00:00Z',
+    };
+    const requested = mapGraphqlNotification({
+      ...base,
+      eventType: 'entity_access_requested',
+      metadata: {
+        __typename: 'GraphqlEntityAccessRequestedMetadata',
+        entityAccessRequestedRequestId: 'request',
+        entityAccessRequestedRevision: 1,
+        entityAccessRequestedEntityName: 'Private document',
+        entityAccessRequestedFileType: 'md',
+        entityAccessRequestedAccessLevel: level,
+      },
+    });
+    const granted = mapGraphqlNotification({
+      ...base,
+      eventType: 'entity_access_granted',
+      metadata: {
+        __typename: 'GraphqlEntityAccessGrantedMetadata',
+        entityAccessGrantedRequestId: 'request',
+        entityAccessGrantedRevision: 2,
+        entityAccessGrantedEntityName: 'Private document',
+        entityAccessGrantedFileType: 'md',
+        entityAccessGrantedAccessLevel: level,
+      },
+    });
+    expect(requested.notification_metadata).toMatchObject({
+      tag: 'entity_access_requested',
+      content: { accessLevel: level },
+    });
+    expect(granted.notification_metadata).toMatchObject({
+      tag: 'entity_access_granted',
+      content: { accessLevel: level },
+    });
+  }
+);
+
+describe('email thread sort keys', () => {
+  const thread = {
+    __typename: 'GraphqlSoupEmailThread',
+    id: 'thread',
+    entityType: 'EMAIL_THREAD',
+    displayName: 'Invite',
+    isFavorited: false,
+    frecencyScore: null,
+    cacheProjection: null,
+    ownerId: 'owner',
+    linkId: 'link',
+    inboxVisible: true,
+    isRead: false,
+    isDraft: false,
+    isImportant: false,
+    isSignal: true,
+    projectId: null,
+    createdAt: '2026-09-28T19:32:00+00:00',
+    updatedAt: '2026-10-07T00:00:00+00:00',
+    viewedAt: null,
+    latestInboundMessageTs: '2026-09-28T19:32:00+00:00',
+    reminderReturnedAt: '2026-10-06T21:14:00+00:00',
+    latestOutboundMessageTs: '2026-09-29T08:00:00+00:00',
+    latestNonSpamMessageTs: '2026-09-29T08:00:00+00:00',
+    participants: [],
+    attachments: [],
+    labels: [],
+    properties: [],
+    notifications: [],
+  } as unknown as SoupItemFieldsFragment;
+  const sortTs = (item: ReturnType<typeof mapGraphqlSoupItem>) =>
+    item?.tag === 'emailThread' ? item.data.sortTs : undefined;
+  let mapGraphqlSoupItem: typeof import('./graphql-soup').mapGraphqlSoupItem;
+  beforeEach(async () => {
+    ({ mapGraphqlSoupItem } = await import('./graphql-soup'));
+  });
+
+  it.each([
+    ['INBOX', '2026-10-06T21:14:00+00:00'],
+    [undefined, '2026-10-06T21:14:00+00:00'],
+    ['SENT', '2026-09-29T08:00:00+00:00'],
+    ['ALL', '2026-09-29T08:00:00+00:00'],
+    ['DRAFTS', '2026-09-29T08:00:00+00:00'],
+  ] as const)('dates a thread by the %s view key', (view, expected) => {
+    expect(sortTs(mapGraphqlSoupItem(thread, { emailView: view }))).toBe(
+      expected
+    );
+  });
+
+  it.each([false, true])(
+    'keeps whether an archived row has received mail (%s)',
+    (hasReceivedMail) => {
+      const item = mapGraphqlSoupItem({
+        ...thread,
+        inboxVisible: false,
+        hasReceivedMail,
+      } as SoupItemFieldsFragment);
+      expect(item?.data).toMatchObject({
+        inboxVisible: false,
+        hasReceivedMail,
+      });
+    }
+  );
+
+  it('falls back to the thread update time when the view has no key', () => {
+    const bare = {
+      ...thread,
+      latestInboundMessageTs: null,
+      reminderReturnedAt: null,
+      latestOutboundMessageTs: null,
+      latestNonSpamMessageTs: null,
+    } as SoupItemFieldsFragment;
+    expect(sortTs(mapGraphqlSoupItem(bare, { emailView: 'INBOX' }))).toBe(
+      '2026-10-07T00:00:00+00:00'
+    );
+    expect(sortTs(mapGraphqlSoupItem(bare, { emailView: 'SENT' }))).toBe(
+      '2026-10-07T00:00:00+00:00'
+    );
+  });
+});
+
+it('preserves initiative identity, properties, and metadata separately from folders', async () => {
+  const { mapGraphqlSoupItem } = await import('./graphql-soup');
+  expect(
+    mapGraphqlSoupItem({
+      __typename: 'GraphqlSoupInitiative',
+      appearance: null,
+      id: 'initiative',
+      entityType: 'INITIATIVE',
+      displayName: 'Launch',
+      metadata: {
+        ownerId: 'owner',
+        createdAt: '2026-09-01',
+        updatedAt: '2026-09-26',
+        viewedAt: null,
+      },
+      viewerPermission: {
+        __typename: 'GraphqlAccessLevelPermission',
+        accessLevel: 'EDIT',
+      },
+      properties: [],
+      notifications: [],
+      isFavorited: false,
+      frecencyScore: null,
+      cacheProjection: null,
+    })
+  ).toMatchObject({
+    tag: 'initiative',
+    data: {
+      id: 'initiative',
+      name: 'Launch',
+      ownerId: 'owner',
+      properties: [],
+      updatedAt: '2026-09-26',
+    },
+  });
+});
+
+it('skips a Soup item type from a newer server', async () => {
+  const { mapGraphqlSoupItem } = await import('./graphql-soup');
+  const fromNewerServer = JSON.parse(
+    '{"__typename":"GraphqlSoupNewKind","id":"new-1","frecencyScore":null}'
+  );
+  expect(mapGraphqlSoupItem(fromNewerServer)).toBeNull();
+});
+
+it('preserves the scheduled occurrence identity on reminder notifications', async () => {
+  const { mapGraphqlNotification } = await import('./graphql-soup');
+  const mapped = mapGraphqlNotification({
+    __typename: 'GraphqlNotification',
+    id: 'notification-1',
+    entityId: 'thread-1',
+    entityType: 'EMAIL_THREAD',
+    targetEntityType: 'EMAIL_THREAD',
+    eventType: 'reminder',
+    state: 'UNSEEN',
+    sent: true,
+    senderId: null,
+    viewedAt: null,
+    createdAt: '2026-09-21T10:00:00Z',
+    updatedAt: '2026-09-21T10:00:00Z',
+    metadata: {
+      __typename: 'GraphqlReminderMetadata',
+      reminderReminderId: 'reminder-1',
+      reminderDescription: 'Follow up',
+      reminderScheduledFor: '2026-09-21T10:00:00Z',
+    },
+  });
+  expect(mapped.entity_type).toBe('email_thread');
+  expect(mapped.entity_id).toBe('thread-1');
+  expect(mapped.notification_metadata).toEqual({
+    tag: 'reminder',
+    content: {
+      reminderId: 'reminder-1',
+      description: 'Follow up',
+      scheduledFor: '2026-09-21T10:00:00Z',
+    },
+  });
+});
+
+it('maps agent sessions without discarding persona, favorites or notifications', async () => {
+  const { mapGraphqlSoupItem } = await import('./graphql-soup');
+  const mapped = mapGraphqlSoupItem({
+    __typename: 'GraphqlSoupAgentSession',
+    id: 'session',
+    entityType: 'AGENT_SESSION',
+    displayName: 'Fix mentions',
+    sessionName: 'Fix mentions',
+    archivedBy: 'PULL_REQUEST_MERGED',
+    archivedAt: '2026-01-03T00:00:00Z',
+    ownerId: 'macro|owner@example.com',
+    botId: 'bot',
+    harness: 'cursor',
+    repoUrl: 'https://github.com/macro/macro',
+    repoBranch: 'main',
+    pullRequestUrl: 'https://github.com/macro/macro/pull/6712',
+    workingBranch: 'fix-icons',
+    pullRequestState: 'MERGED',
+    pullRequestId: 'linked-pr',
+    turnState: 'idle',
+    bot: {
+      id: 'bot',
+      name: 'Ada',
+      avatarUrl: null,
+    },
+    threadId: null,
+    source: 'ROUTINE',
+    visibility: 'UNLISTED',
+    status: 'acp_ready',
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-02',
+    viewedAt: null,
+    cacheProjection: null,
+    isFavorited: true,
+    notifications: [],
+    properties: [],
+    frecencyScore: 5,
+  });
+  expect(mapped).toMatchObject({
+    tag: 'agentSession',
+    is_favorited: true,
+    frecency_score: 5,
+    data: {
+      id: 'session',
+      name: 'Fix mentions',
+      archivedBy: 'pull_request_merged',
+      archivedAt: '2026-01-03T00:00:00Z',
+      bot: { name: 'Ada' },
+      harness: 'cursor',
+      repoUrl: 'https://github.com/macro/macro',
+      repoBranch: 'main',
+      pullRequestUrl: 'https://github.com/macro/macro/pull/6712',
+      workingBranch: 'fix-icons',
+      pullRequestState: 'merged',
+      pullRequestId: 'linked-pr',
+      turnState: 'idle',
+      source: 'routine',
+      visibility: 'unlisted',
+      status: 'acp_ready',
+      notifications: [],
+    },
+  });
+});
+
+const mocks = vi.hoisted(() => {
+  let enabled = true;
+  let signedIn = true;
+  let releaseApi: (() => void) | undefined;
+  let markApiStarted: (() => void) | undefined;
+  const apiStarted = () =>
+    new Promise<void>((resolve) => {
+      markApiStarted = resolve;
+    });
+  let queuedMutationCount = 0;
+  let initializationErrorHandler: ((error: Error) => void) | undefined;
+  let supersededHandler: (() => void) | undefined;
+  const cleanupOrder: string[] = [];
+  const host = {
+    disabled: false,
+    currentRevision: vi.fn(async () => '1'),
+    inspectMutations: vi.fn(async () => []),
+    dispose: vi.fn(() => cleanupOrder.push('host')),
+    enqueueOptimisticMutation: vi.fn(async () => {
+      queuedMutationCount += 1;
+      return { transactionId: 'tx-1' };
+    }),
+    commitOptimisticWrite: vi.fn(async () => {
+      queuedMutationCount -= 1;
+      return {
+        changed: [],
+        affectedOps: [],
+        reset: false,
+        revalidations: [],
+      };
+    }),
+  };
+  const apiCall = vi.fn(async () => {
+    markApiStarted?.();
+    await new Promise<void>((resolve) => {
+      releaseApi = resolve;
+    });
+    return { data: { committed: true } };
+  });
+  const plainClient = { kind: 'plain' };
+  const realtimeClient = { kind: 'realtime' };
+  const replaceSubscriptions = vi.fn();
+  const fetch = vi.fn();
+  const toastFailure = vi.fn();
+  return {
+    get enabled() {
+      return enabled;
+    },
+    set enabled(value: boolean) {
+      enabled = value;
+    },
+    get signedIn() {
+      return signedIn;
+    },
+    set signedIn(value: boolean) {
+      signedIn = value;
+    },
+    host,
+    apiCall,
+    apiStarted,
+    releaseApi: () => releaseApi?.(),
+    resetQueue: () => {
+      queuedMutationCount = 0;
+      cleanupOrder.length = 0;
+      initializationErrorHandler = undefined;
+      supersededHandler = undefined;
+    },
+    queueDepth: () => queuedMutationCount,
+    recordSubscriptionDisposal: () => cleanupOrder.push('subscriptions'),
+    cleanupOrder: () => [...cleanupOrder],
+    failInitialization: (
+      error = new Error('injected initialization failure')
+    ) => initializationErrorHandler?.(error),
+    supersede: () => supersededHandler?.(),
+    reloadForNewerBuild: vi.fn(),
+    plainClient,
+    realtimeClient,
+    replaceSubscriptions,
+    fetch,
+    toastFailure,
+    telemetryError: vi.fn(),
+    telemetryWarn: vi.fn(),
+    traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01',
+    normalizedCacheExchange: vi.fn(
+      (host: unknown, _options?: NormalizedCacheExchangeOptions) => ({
+        kind: 'cache',
+        host,
+      })
+    ),
+    registerCacheHost: vi.fn(
+      (
+        _host: CacheHost,
+        _recover?: (error: unknown) => CacheHost | undefined
+      ) =>
+        () => {}
+    ),
+    createWorkerCacheHost: vi.fn(
+      (options: {
+        onInitializationError?: (error: Error) => void;
+        onSuperseded?: () => void;
+      }) => {
+        initializationErrorHandler = options.onInitializationError;
+        supersededHandler = options.onSuperseded;
+        return host;
+      }
+    ),
+  };
+});
+
+vi.mock('@core/component/Toast/Toast', () => ({
+  toast: { failure: mocks.toastFailure },
+}));
+vi.mock('@core/constant/featureFlags', () => ({
+  ENABLE_BEARER_TOKEN_AUTH: false,
+}));
+vi.mock('@core/constant/servers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@core/constant/servers')>()),
+  SERVER_HOSTS: { 'document-storage-service': 'http://dss.test' },
+}));
+vi.mock('@core/util/cookies', () => ({
+  hasLoginCookie: () => mocks.signedIn,
+}));
+vi.mock('@core/util/fetchWithToken', () => ({ fetchToken: vi.fn() }));
+vi.mock('@core/util/reloadForNewerBuild', () => ({
+  reloadForNewerBuild: mocks.reloadForNewerBuild,
+}));
+// Recovery lifecycle is covered with its real store in local-drafts.test.ts.
+vi.mock('@queries/email/local-drafts', () => ({
+  localDraftQueueLifecycle: () => ({}),
+}));
+vi.mock('@graphql-cache/rollout', () => ({
+  getBrowserTursoCacheRolloutDecision: (): BrowserTursoCacheRolloutDecision => {
+    const enabled = mocks.enabled;
+    return {
+      enabled,
+      cohort: enabled ? 'treatment' : 'control',
+      reason: enabled ? 'graphql-transport-enabled' : 'emergency-disabled',
+    };
+  },
+}));
+vi.mock('@graphql-cache/index', () => ({
+  createWorkerCacheHost: mocks.createWorkerCacheHost,
+  entityFromArgument: () => () => undefined,
+}));
+vi.mock('@graphql-cache/lifecycle', () => ({
+  registerCacheHost: mocks.registerCacheHost,
+}));
+vi.mock('@graphql-cache/scope', () => ({
+  getOrCreateCacheScope: () => 'anonymous-scope',
+}));
+vi.mock('@graphql-cache/exchange/normalized-cache-exchange', () => ({
+  normalizedCacheExchange: mocks.normalizedCacheExchange,
+}));
+vi.mock('@macro-inc/observability', () => ({
+  Telemetry: {
+    error: mocks.telemetryError,
+    warn: mocks.telemetryWarn,
+    captureContext: () => ({ run: <T>(work: () => T) => work() }),
+    span: (_name: string, work?: (span: unknown) => Promise<unknown>) => {
+      const span = {
+        run: <T>(work: () => T) => work(),
+        event: vi.fn(),
+        setAttr: vi.fn(),
+        error: vi.fn(),
+        end: vi.fn(),
+        injectTraceHeaders: (headers: Record<string, string>) => {
+          headers.traceparent = mocks.traceparent;
+        },
+      };
+      return work ? work(span) : span;
+    },
+  },
+}));
+vi.mock('@service-auth/fetch', () => ({ getMacroApiToken: vi.fn() }));
+vi.mock('graphql-ws', () => ({
+  createClient: () => ({ subscribe: vi.fn(), dispose: vi.fn() }),
+}));
+vi.mock('../../queries/optimistic-resolvers', () => ({
+  soupOptimisticResolvers: [],
+}));
+vi.mock('./graphql/generated/graphql', () => ({
+  GroupSoupDocument: {},
+  SoupDocument: {},
+}));
+vi.mock('./graphql-notification-receipt', () => ({
+  notificationReceiptExchange: () => ({ kind: 'notification-receipt' }),
+}));
+vi.mock('./graphql-soup-websocket', () => ({
+  publishNotificationPatch: vi.fn(),
+  SOUP_GRAPHQL_WEBSOCKET_RETRY_ATTEMPTS: 0,
+  shouldRetryGraphqlSoupWebSocket: () => false,
+  waitToRetryGraphqlSoupWebSocket: vi.fn(),
+  createGraphqlSoupWebSocketUrlResolver: () => () => 'ws://dss.test',
+  createGraphqlSoupWebSocketLiveness: () => ({
+    connected: vi.fn(),
+    pong: vi.fn(),
+    closed: vi.fn(),
+  }),
+  createGraphqlSoupSubscriptionsLifecycle: () => ({
+    replace: mocks.replaceSubscriptions,
+    dispose: vi.fn(() => mocks.recordSubscriptionDisposal()),
+  }),
+}));
+vi.mock('@urql/core', () => ({
+  fetchExchange: { kind: 'fetch' },
+  subscriptionExchange: () => ({ kind: 'subscription' }),
+  createClient: (options: {
+    exchanges: Array<{ kind?: string; host?: typeof mocks.host }>;
+  }) => {
+    const cacheIndex = options.exchanges.findIndex(
+      ({ kind }) => kind === 'cache'
+    );
+    const subscriptionIndex = options.exchanges.findIndex(
+      ({ kind }) => kind === 'subscription'
+    );
+    if (subscriptionIndex >= 0) {
+      const receiptIndex = options.exchanges.findIndex(
+        ({ kind }) => kind === 'notification-receipt'
+      );
+      expect(receiptIndex).toBeGreaterThanOrEqual(0);
+      expect(receiptIndex).toBeLessThan(subscriptionIndex);
+      if (cacheIndex >= 0) expect(receiptIndex).toBeGreaterThan(cacheIndex);
+    }
+    const cacheExchange = options.exchanges[cacheIndex];
+    if (!cacheExchange?.host) {
+      return options.exchanges.some(({ kind }) => kind === 'subscription')
+        ? mocks.realtimeClient
+        : mocks.plainClient;
+    }
+    const host = cacheExchange.host;
+    return {
+      kind: 'cached',
+      mutation: () => ({
+        toPromise: async () => {
+          await host.enqueueOptimisticMutation();
+          const response = await mocks.apiCall();
+          await host.commitOptimisticWrite();
+          return response;
+        },
+      }),
+    };
+  },
+}));
+
+it('maps the unread and mention aliases without pretending either is the full notification edge', async () => {
+  const { mapGraphqlSoupItem } = await import('./graphql-soup');
+  const item = {
+    __typename: 'GraphqlSoupChannel',
+    id: 'channel',
+    entityType: 'CHANNEL',
+    displayName: 'Channel',
+    channelName: 'Channel',
+    channelType: 'private',
+    ownerId: 'owner',
+    organizationId: null,
+    channelTeamId: null,
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+    viewedAt: null,
+    interactedAt: null,
+    isParticipant: true,
+    participants: [],
+    latestMessage: null,
+    latestNonThreadMessage: null,
+    cacheProjection: null,
+    frecencyScore: null,
+    isFavorited: false,
+    unreadNotifications: [
+      { id: 'one', state: 'UNSEEN', createdAt: '2026-01-01' },
+    ],
+    unreadMentions: [{ id: 'mention', state: 'UNSEEN' }],
+  } satisfies ChannelListItemFieldsFragment;
+  expect(mapGraphqlSoupItem(item)).toMatchObject({
+    tag: 'channel',
+    data: {
+      notifications: undefined,
+      unreadNotifications: [
+        { id: 'one', state: 'unseen', createdAt: '2026-01-01' },
+      ],
+      unreadMentions: [{ id: 'mention', state: 'unseen' }],
+    },
+  });
+});
+
+describe('legacy channel list notifications', () => {
+  const notification = (
+    metadata: ChannelListNotificationFieldsFragment['metadata']
+  ): ChannelListNotificationFieldsFragment => ({
+    __typename: 'GraphqlNotification',
+    id: 'notification',
+    eventType: 'channel_message_send',
+    entityId: 'channel',
+    entityType: 'CHANNEL',
+    targetEntityType: 'CHANNEL',
+    state: 'UNSEEN',
+    sent: true,
+    senderId: 'sender',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    viewedAt: null,
+    metadata,
+  });
+
+  it('maps unread sends without inventing missing presentation content', async () => {
+    const { mapGraphqlNotification } = await import('./graphql-soup');
+    const mapped = mapGraphqlNotification(
+      notification({
+        __typename: 'GraphqlChannelMessageSendMetadata',
+        channelMessageSendSender: 'sender',
+        channelMessageSendMessageId: 'message',
+        channelMessageSendChannelType: 'PRIVATE',
+      })
+    );
+    expect(mapped).toMatchObject({
+      id: 'notification',
+      entity_id: 'channel',
+      entity_type: 'channel',
+      state: 'unseen',
+      sender_id: 'sender',
+      notification_metadata: {
+        tag: 'channel_message_send',
+        content: {
+          messageId: 'message',
+          channelType: 'private',
+          sender: 'sender',
+        },
+      },
+    });
+    expect(mapped.notification_metadata.content).not.toHaveProperty(
+      'messageContent',
+      ''
+    );
+    expect(mapped.notification_metadata.content).toHaveProperty(
+      'messageContent',
+      undefined
+    );
+    expect(
+      mapGraphqlNotification({
+        ...notification({
+          __typename: 'GraphqlChannelMessageSendMetadata',
+          channelMessageSendSender: 'sender',
+          channelMessageSendMessageId: 'message',
+          channelMessageSendChannelType: 'PRIVATE',
+        }),
+        state: 'SEEN',
+        viewedAt: '2026-01-02T00:00:00Z',
+      })
+    ).toMatchObject({ state: 'seen', viewed_at: '2026-01-02T00:00:00Z' });
+  });
+
+  it('preserves mention and reply thread membership and message targets', async () => {
+    const { mapGraphqlNotification } = await import('./graphql-soup');
+    const { scopeChannelNotificationsForEntity } = await import(
+      '../../../features/soup/entity-notifications'
+    );
+    const mapped = [
+      notification({
+        __typename: 'GraphqlChannelMessageSendMetadata',
+        channelMessageSendSender: 'sender',
+        channelMessageSendMessageId: 'top-level',
+        channelMessageSendChannelType: 'PRIVATE',
+      }),
+      {
+        ...notification({
+          __typename: 'GraphqlChannelMentionMetadata',
+          channelMentionMessageId: 'mention',
+          channelMentionThreadId: 'thread',
+          channelMentionMessageContent: 'Mention',
+          channelMentionChannelType: 'PRIVATE',
+        }),
+        id: 'mention-notification',
+        eventType: 'channel_mention',
+      },
+      {
+        ...notification({
+          __typename: 'GraphqlChannelReplyMetadata',
+          channelReplyMessageId: 'reply',
+          channelReplyThreadId: 'thread',
+          channelReplyMessageContent: 'Reply',
+          channelReplyChannelType: 'PRIVATE',
+          channelReplyUserId: 'sender',
+          channelReplyThreadParentSenderId: 'parent-sender',
+        }),
+        id: 'reply-notification',
+        eventType: 'channel_message_reply',
+      },
+    ].map(mapGraphqlNotification);
+    expect(
+      scopeChannelNotificationsForEntity({ type: 'channel' }, mapped).map(
+        (n) => n.id
+      )
+    ).toEqual(['notification']);
+    expect(
+      scopeChannelNotificationsForEntity(
+        { type: 'channel_thread', messageId: 'thread' },
+        mapped
+      ).map((n) => n.id)
+    ).toEqual(['mention-notification', 'reply-notification']);
+    expect(mapped[1].notification_metadata).toMatchObject({
+      tag: 'channel_mention',
+      content: { messageId: 'mention', threadId: 'thread' },
+    });
+    expect(mapped[2].notification_metadata).toMatchObject({
+      tag: 'channel_message_reply',
+      content: { messageId: 'reply', threadId: 'thread' },
+    });
+  });
+});
+
+describe('GraphQL Soup chat models', () => {
+  it.each(['openai/gpt-5.6', 'anthropic/claude-sonnet-5', null])(
+    'preserves the saved model (%s) in the shared soup shape',
+    async (model) => {
+      const { mapGraphqlSoupItem } = await import('./graphql-soup');
+      const item = {
+        __typename: 'GraphqlSoupChat',
+        id: 'chat-model',
+        chatName: 'Chat',
+        model,
+        ownerId: 'macro|owner@example.com',
+        entityType: 'CHAT' as GraphqlSoupEntityType,
+        displayName: 'Chat',
+        projectId: null,
+        viewedAt: null,
+        deletedAt: null,
+        cacheProjection: null,
+        frecencyScore: null,
+        isPersistent: true,
+        isFavorited: false,
+        createdAt: '2026-09-11T00:00:00Z',
+        updatedAt: '2026-09-11T00:00:00Z',
+        properties: [],
+        notifications: [],
+      } satisfies SoupItemFieldsFragment;
+
+      expect(mapGraphqlSoupItem(item)).toMatchObject({
+        tag: 'chat',
+        data: { id: item.id, model },
+      });
+    }
+  );
+});
+
+describe('GraphQL Soup document sub types', () => {
+  it.each([
+    [
+      { __typename: 'GraphqlTaskSubType', isCompleted: true },
+      { type: 'task', is_completed: true },
+    ],
+    [{ __typename: 'GraphqlSkillSubType' }, { type: 'skill' }],
+    [
+      { __typename: 'GraphqlInitiativeDescriptionSubType' },
+      { type: 'initiative_description' },
+    ],
+  ] as const)(
+    'maps %j to the shared soup sub type %j',
+    async (subType, expected) => {
+      const { mapGraphqlSoupItem } = await import('./graphql-soup');
+      const item = {
+        __typename: 'GraphqlSoupDocument',
+        appearance: null,
+        id: 'doc-sub-type',
+        entityType: 'DOCUMENT' as GraphqlSoupEntityType,
+        displayName: 'Plan',
+        documentName: 'Plan',
+        ownerId: 'macro|owner@example.com',
+        fileType: 'md',
+        projectId: null,
+        viewedAt: null,
+        deletedAt: null,
+        cacheProjection: null,
+        frecencyScore: null,
+        isFavorited: false,
+        createdAt: '2026-09-11T00:00:00Z',
+        updatedAt: '2026-09-11T00:00:00Z',
+        subType,
+        properties: [],
+        notifications: [],
+      } satisfies SoupItemFieldsFragment;
+
+      expect(mapGraphqlSoupItem(item)).toMatchObject({
+        tag: 'document',
+        data: { id: item.id, subType: expected },
+      });
+    }
+  );
+});
+
+describe('GraphQL Soup browser cache session gate', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.clearAllMocks();
+    mocks.enabled = true;
+    mocks.signedIn = true;
+    mocks.resetQueue();
+    mocks.fetch.mockReset();
+    vi.stubGlobal('fetch', mocks.fetch);
+    mocks.telemetryError.mockReset();
+  });
+
+  afterEach(async () => {
+    const soup = await import('./graphql-soup');
+    soup.setGraphqlSoupSessionActive(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('binds contact cleanup recovery to its original backend and scope', async () => {
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+    const recover = mocks.registerCacheHost.mock.calls[0]?.[1];
+    expect(recover).toBeDefined();
+    soup.setGraphqlSoupSessionActive(false);
+    expect(recover?.(new Error('unknown storage failure'))).toBeUndefined();
+    expect(mocks.createWorkerCacheHost).toHaveBeenCalledTimes(1);
+    const ownerLost = Object.assign(new Error('Owner unavailable'), {
+      errorCode: 'owner-lock-unavailable',
+    });
+    const repaired = recover?.(ownerLost);
+    expect(repaired).toBeDefined();
+    expect(mocks.createWorkerCacheHost).toHaveBeenCalledTimes(2);
+    expect(mocks.createWorkerCacheHost.mock.calls[1]?.[0]).toMatchObject({
+      scope: 'anonymous-scope',
+      onInitializationError: undefined,
+    });
+    expect(mocks.normalizedCacheExchange).toHaveBeenCalledOnce();
+    expect(soup.graphqlCacheEnabled()).toBe(false);
+    repaired?.dispose();
+  });
+
+  it('passes caller cancellation through auth refresh and retries a live session', async () => {
+    const controller = new AbortController();
+    mocks.fetch
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.mocked(fetchToken).mockResolvedValueOnce(ok(undefined));
+    const soup = await import('./graphql-soup');
+
+    const response = await soup.dssGraphqlFetch('http://dss.test/graphql', {
+      signal: controller.signal,
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetchToken).toHaveBeenCalledWith(controller.signal);
+    expect(mocks.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves the caller cancellation reason while waiting for refresh', async () => {
+    const controller = new AbortController();
+    const reason = new DOMException('Request aborted', 'AbortError');
+    mocks.fetch.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    vi.mocked(fetchToken).mockImplementationOnce(() => {
+      controller.abort(reason);
+      return Promise.resolve(
+        err([
+          {
+            code: 'NETWORK_ERROR',
+            message: 'Authentication refresh cancelled',
+          },
+        ])
+      );
+    });
+    const soup = await import('./graphql-soup');
+
+    await expect(
+      soup.dssGraphqlFetch('http://dss.test/graphql', {
+        signal: controller.signal,
+      })
+    ).rejects.toBe(reason);
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
+  it('surfaces a refresh timeout as a retryable transport failure', async () => {
+    mocks.fetch.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    vi.mocked(fetchToken).mockResolvedValueOnce(
+      err([
+        { code: 'NETWORK_ERROR', message: 'Authentication refresh timed out' },
+      ])
+    );
+    const soup = await import('./graphql-soup');
+
+    const request = soup.dssGraphqlFetch('http://dss.test/graphql');
+    await expect(request).rejects.toMatchObject({
+      errors: [{ code: 'NETWORK_ERROR' }],
+    });
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
+  it('preserves a definitive session rejection as HTTP 401', async () => {
+    mocks.fetch.mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    vi.mocked(fetchToken).mockResolvedValueOnce(
+      err([{ code: 'UNAUTHORIZED', message: 'Invalid refresh token' }])
+    );
+    const soup = await import('./graphql-soup');
+
+    expect((await soup.dssGraphqlFetch('http://dss.test/graphql')).status).toBe(
+      401
+    );
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an old client compatible with a server that has the additive field', async () => {
+    mocks.fetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ data: { user: { soup: { items: [] } } } }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    );
+    const soup = await import('./graphql-soup');
+    const response = await soup.dssGraphqlFetch('http://dss.test/graphql', {
+      method: 'POST',
+      body: JSON.stringify({
+        query: 'query LegacySoup { user { soup { items { __typename id } } } }',
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+    expect(soup.graphqlSoupProjectionSupported()).toBe(true);
+  });
+
+  it('strips client-only directives from GraphQL transport documents', async () => {
+    mocks.fetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { user: { id: 'user-1' } } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const soup = await import('./graphql-soup');
+    const query = `query Soup($includeId: Boolean!) {
+      user {
+        id @include(if: $includeId)
+        soup { items { cacheProjection @cacheOnly } }
+      }
+    }`;
+    await soup.dssGraphqlFetch('http://dss.test/graphql', {
+      method: 'POST',
+      body: JSON.stringify({ query, variables: { includeId: true } }),
+    });
+
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+    const transport = mocks.fetch.mock.calls[0]?.[1] as RequestInit;
+    const payload = JSON.parse(transport.body as string) as {
+      query: string;
+      variables: { includeId: boolean };
+    };
+    expect(payload.query).not.toContain('@cacheOnly');
+    expect(payload.query).toContain('cacheProjection');
+    expect(payload.query).toContain('@include');
+    expect(payload.variables).toEqual({ includeId: true });
+    expect(
+      new Headers(transport.headers).get('x-macro-mail-cache-profile')
+    ).toBe('soup-mail-v5');
+    expect(new Headers(transport.headers).get('traceparent')).toBe(
+      mocks.traceparent
+    );
+  });
+
+  it('reports the queued mutations a sign-out deletes', async () => {
+    const now = Date.now();
+    mocks.host.inspectMutations.mockResolvedValueOnce([
+      {
+        operationName: 'SaveEmailDraft',
+        variables: { body: 'secret' },
+        enqueuedAtMs: now - 5_000,
+      },
+      { operationName: 'SaveEmailDraft', variables: { body: 'secret' } },
+      {
+        operationName: 'SetEntityProperty',
+        variables: {},
+        enqueuedAtMs: now - 90_000,
+      },
+    ] as never);
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+
+    await soup.recordGraphqlMutationQueueCleared('session-expired');
+
+    expect(mocks.telemetryWarn).toHaveBeenCalledWith(
+      'graphql.mutation_queue.cleared',
+      {
+        'mutation_queue.clear_cause': 'session-expired',
+        'mutation_queue.depth': 3,
+        'mutation_queue.operation_names': 'SaveEmailDraft,SetEntityProperty',
+        'mutation_queue.items': expect.stringMatching(
+          /^SetEntityProperty:9\d{4},SaveEmailDraft:\d+,SaveEmailDraft:unknown$/
+        ),
+        'mutation_queue.oldest_item_age_ms': expect.any(Number),
+        'mutation_queue.age_unknown_items': 1,
+      }
+    );
+    const exported = JSON.stringify(mocks.telemetryWarn.mock.calls);
+    expect(exported).not.toContain('secret');
+  });
+
+  it('never rejects or stalls sign-out when queue inspection fails', async () => {
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+
+    mocks.host.inspectMutations.mockImplementationOnce(() => {
+      throw new Error('worker gone');
+    });
+    await expect(
+      soup.recordGraphqlMutationQueueCleared('logout')
+    ).resolves.toBeUndefined();
+
+    vi.useFakeTimers();
+    try {
+      mocks.host.inspectMutations.mockReturnValueOnce(new Promise(() => {}));
+      const pending = soup.recordGraphqlMutationQueueCleared('logout');
+      await vi.advanceTimersByTimeAsync(1000);
+      await expect(pending).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(mocks.telemetryWarn).not.toHaveBeenCalledWith(
+      'graphql.mutation_queue.cleared',
+      expect.anything()
+    );
+  });
+
+  it.each([
+    'Cannot query field "cacheProjection" on type "GraphqlSoupEntity".',
+    'Unknown field "cacheProjection" on type "GraphqlSoupEntity".',
+  ])(
+    'retries a new client against an old server without projection local authority: %s',
+    async (validationMessage) => {
+      mocks.fetch
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ errors: [{ message: validationMessage }] }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          )
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ data: { user: { soup: { items: [] } } } }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            }
+          )
+        );
+      const soup = await import('./graphql-soup');
+      const query = `query Soup {
+        user { soup { items { __typename id cacheProjection @cacheOnly } } }
+      }`;
+      const response = await soup.dssGraphqlFetch('http://dss.test/graphql', {
+        method: 'POST',
+        body: JSON.stringify({ query }),
+      });
+
+      expect(response.status).toBe(200);
+      expect(mocks.fetch).toHaveBeenCalledTimes(2);
+      const retry = mocks.fetch.mock.calls[1]?.[1] as RequestInit;
+      expect(JSON.parse(retry.body as string).query).not.toContain(
+        'cacheProjection'
+      );
+      expect(soup.graphqlSoupProjectionSupported()).toBe(false);
+    }
+  );
+
+  it('inspects a successful projection response without parsing it', async () => {
+    const body = JSON.stringify({
+      data: {
+        user: {
+          soup: { items: [{ id: 'item-1', cacheProjection: { v: 2 } }] },
+        },
+      },
+    });
+    mocks.fetch.mockResolvedValueOnce(
+      new Response(body, {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const json = vi.spyOn(Response.prototype, 'json');
+    const soup = await import('./graphql-soup');
+    const response = await soup.dssGraphqlFetch('http://dss.test/graphql', {
+      method: 'POST',
+      body: JSON.stringify({
+        query: 'query Soup { user { soup { items { id cacheProjection } } } }',
+      }),
+    });
+
+    expect(json).not.toHaveBeenCalled();
+    expect(mocks.fetch).toHaveBeenCalledOnce();
+    expect(await response.text()).toBe(body);
+    expect(soup.graphqlSoupProjectionSupported()).toBe(true);
+    json.mockRestore();
+  });
+
+  it('keeps GraphQL notification subscriptions active when the cache is disabled', async () => {
+    mocks.enabled = false;
+    const soup = await import('./graphql-soup');
+
+    expect(soup.graphqlCacheEnabled()).toBe(false);
+    expect(soup.getGraphqlSoupClient()).toBe(mocks.realtimeClient);
+    expect(mocks.replaceSubscriptions).toHaveBeenCalledWith(
+      mocks.realtimeClient
+    );
+  });
+
+  it.each([true, false])(
+    'builds neither the cache nor live updates while signed out (cache rollout: %s)',
+    async (cacheEnabled) => {
+      mocks.enabled = cacheEnabled;
+      mocks.signedIn = false;
+      const soup = await import('./graphql-soup');
+
+      expect(soup.getGraphqlSoupClient()).toBe(mocks.plainClient);
+      expect(soup.getGraphqlSoupCacheHost()).toBeUndefined();
+      expect(soup.graphqlCacheEnabled()).toBe(false);
+      expect(mocks.createWorkerCacheHost).not.toHaveBeenCalled();
+      expect(mocks.replaceSubscriptions).not.toHaveBeenCalled();
+
+      soup.setGraphqlSoupSessionActive(true);
+      expect(soup.getGraphqlSoupClient()).not.toBe(mocks.plainClient);
+      expect(mocks.replaceSubscriptions).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('moves readers that sampled the signed-out host onto the cache at sign-in', async () => {
+    mocks.signedIn = false;
+    const soup = await import('./graphql-soup');
+    const { createMemo, createRoot } = await import('solid-js');
+    const readers = createRoot((dispose) => ({
+      dispose,
+      host: createMemo(() => soup.getGraphqlCacheHost()),
+      gatedHost: createMemo(() =>
+        soup.graphqlCacheEnabled() ? !!soup.getGraphqlCacheHost() : false
+      ),
+    }));
+    expect(readers.host()).toBeUndefined();
+    expect(readers.gatedHost()).toBe(false);
+
+    soup.setGraphqlSoupSessionActive(true);
+
+    expect(readers.host()).toBeDefined();
+    expect(readers.gatedHost()).toBe(true);
+    expect(mocks.createWorkerCacheHost).toHaveBeenCalledOnce();
+    readers.dispose();
+  });
+
+  it.each([true, false])(
+    'tears down the session clients when the session ends (cache rollout: %s)',
+    async (cacheEnabled) => {
+      mocks.enabled = cacheEnabled;
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      const { createMemo, createRoot } = await import('solid-js');
+      const readers = createRoot((dispose) => ({
+        dispose,
+        enabled: createMemo(() => soup.graphqlCacheEnabled()),
+        host: createMemo(() => soup.getGraphqlSoupCacheHost()),
+      }));
+      expect(readers.enabled()).toBe(cacheEnabled);
+
+      soup.setGraphqlSoupSessionActive(false);
+
+      expect(mocks.cleanupOrder()).toEqual(
+        cacheEnabled ? ['subscriptions', 'host'] : ['subscriptions']
+      );
+      expect(readers.enabled()).toBe(false);
+      expect(readers.host()).toBeUndefined();
+      expect(soup.getGraphqlSoupClient()).toBe(mocks.plainClient);
+      expect(mocks.createWorkerCacheHost).toHaveBeenCalledTimes(
+        cacheEnabled ? 1 : 0
+      );
+      readers.dispose();
+    }
+  );
+
+  it('latches an activated client through a flag change until navigation', async () => {
+    const apiStarted = mocks.apiStarted();
+    const soup = await import('./graphql-soup');
+    const client = soup.getGraphqlSoupClient() as unknown as {
+      mutation(): { toPromise(): Promise<unknown> };
+    };
+    const mutation = client.mutation().toPromise();
+    await apiStarted;
+
+    mocks.enabled = false;
+    expect(soup.getGraphqlSoupClient()).toBe(client);
+    expect(soup.graphqlCacheEnabled()).toBe(true);
+    expect(mocks.queueDepth()).toBe(1);
+    expect(mocks.host.dispose).not.toHaveBeenCalled();
+
+    mocks.releaseApi();
+    await expect(mutation).resolves.toEqual({ data: { committed: true } });
+    expect(mocks.apiCall).toHaveBeenCalledOnce();
+    expect(mocks.host.enqueueOptimisticMutation).toHaveBeenCalledOnce();
+    expect(mocks.host.commitOptimisticWrite).toHaveBeenCalledOnce();
+    expect(mocks.queueDepth()).toBe(0);
+    expect(mocks.host.dispose).not.toHaveBeenCalled();
+  });
+
+  it('keeps activity pushes out of the cache and other subscriptions in it', async () => {
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+    const subscription = (text: string): Operation => ({
+      kind: 'subscription',
+      key: 43,
+      query: parse(text),
+      variables: {},
+      context: { url: 'http://dss.test', requestPolicy: 'cache-first' },
+    });
+    const uncached =
+      mocks.normalizedCacheExchange.mock.calls[0]?.[1]?.isUncachedSubscription;
+
+    expect(
+      uncached?.(
+        subscription('subscription ActivityUpdates { activityUpdates { id } }')
+      )
+    ).toBe(true);
+    expect(
+      uncached?.(
+        subscription('subscription SoupUpdates { soupUpdates { __typename } }')
+      )
+    ).toBe(false);
+  });
+
+  it.each(['query', 'mutation', 'subscription'] as const)(
+    'reports handled cache-disposed failures for %s without exporting operation payloads',
+    async (kind) => {
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      const error = new Error('cache worker host was disposed');
+      const operation: Operation = {
+        kind,
+        key: 42,
+        query: parse('query PrivateDocument { user { id } }'),
+        variables: { privateValue: 'do-not-export' },
+        context: { url: 'http://dss.test', requestPolicy: 'cache-first' },
+      };
+      const report =
+        mocks.normalizedCacheExchange.mock.calls[0]?.[1]?.onCacheError;
+
+      const { CacheNavigationError } = await import(
+        '@graphql-cache/host/navigation-error'
+      );
+      report?.(new CacheNavigationError(), operation);
+      report?.(
+        Object.assign(new Error('owner lock is held by another context'), {
+          errorCode: 'owner-lock-unavailable',
+        }),
+        operation
+      );
+      expect(mocks.telemetryError).not.toHaveBeenCalled();
+      report?.(error, operation);
+
+      expect(mocks.telemetryError).toHaveBeenCalledExactlyOnceWith(error, {
+        'error.source': 'graphql-cache',
+        'cache.backend': 'turso-wasm-opfs',
+        'cache.phase': 'operation',
+        'cache.operation_kind': kind,
+      });
+    }
+  );
+
+  it.each([
+    ['navigation', 'admitted-enqueue-uncertain', false],
+    ['transport', 'admitted-enqueue-uncertain', true],
+    ['abrupt', 'admitted-enqueue-uncertain', true],
+    ['message-only', 'admitted-enqueue-uncertain', true],
+    ['missing', 'admitted-enqueue-uncertain', true],
+    ['navigation', undefined, true],
+  ] as const)(
+    'classifies wrapped cache errors by cause %s and code %s (report: %s)',
+    async (causeKind, errorCode, shouldReport) => {
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      const { CacheNavigationError } = await import(
+        '@graphql-cache/host/navigation-error'
+      );
+      const navigation = new CacheNavigationError();
+      const causes = {
+        navigation,
+        transport: new Error('coordinator MessagePort messageerror'),
+        abrupt: new Error('cache worker host was abruptly disposed'),
+        'message-only': new Error(navigation.message),
+        missing: undefined,
+      };
+      const error = Object.assign(
+        new Error('admitted optimistic enqueue outcome is uncertain', {
+          cause: causes[causeKind],
+        }),
+        { name: 'CacheResponseError', errorCode }
+      );
+      const operation: Operation = {
+        kind: 'mutation',
+        key: 42,
+        query: parse('mutation PrivateMutation { update }'),
+        variables: { privateValue: 'do-not-export' },
+        context: { url: 'http://dss.test', requestPolicy: 'cache-first' },
+      };
+      const report =
+        mocks.normalizedCacheExchange.mock.calls[0]?.[1]?.onCacheError;
+      expect(report).toBeDefined();
+      report?.(error, operation);
+
+      if (shouldReport) {
+        expect(mocks.telemetryError).toHaveBeenCalledExactlyOnceWith(error, {
+          'error.source': 'graphql-cache',
+          'cache.backend': 'turso-wasm-opfs',
+          'cache.phase': 'operation',
+          'cache.operation_kind': 'mutation',
+        });
+      } else {
+        expect(mocks.telemetryError).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it.each([{ backend: 'turso-wasm-opfs' }])(
+    'reports $backend initialization failures once despite in-flight operation errors',
+    async ({ backend }) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      const report =
+        mocks.normalizedCacheExchange.mock.calls[0]?.[1]?.onCacheError;
+      expect(report).toBeDefined();
+      const operation: Operation = {
+        kind: 'query',
+        key: 42,
+        query: parse('query { user { id } }'),
+        variables: {},
+        context: { url: 'http://dss.test', requestPolicy: 'cache-first' },
+      };
+      const error = new Error('injected initialization failure');
+
+      mocks.failInitialization(error);
+      // Rejected in-flight reads reach the exchange after the host reports
+      // initialization failure. Cleanup can also reject outstanding work.
+      await Promise.resolve();
+      report?.(error, operation);
+      report?.(new Error('cache worker host was disposed'), operation);
+
+      expect(mocks.telemetryError).toHaveBeenCalledExactlyOnceWith(error, {
+        'error.source': 'graphql-cache',
+        'cache.backend': backend,
+        'cache.phase': 'initialization',
+      });
+      expect(soup.getGraphqlSoupClient()).toBe(mocks.realtimeClient);
+      expect(soup.getGraphqlCacheHost()).toBeUndefined();
+      expect(soup.graphqlCacheEnabled()).toBe(false);
+    }
+  );
+
+  it('reopens the same scope and keeps draft writes blocked until queue inspection completes', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    const { CacheBootstrapExhaustedError } = await import(
+      '@graphql-cache/worker/startup'
+    );
+    soup.getGraphqlSoupClient();
+    mocks.failInitialization(
+      new CacheBootstrapExhaustedError('Failed to fetch')
+    );
+    expect(soup.graphqlDraftQueueBlocked()).toBe(true);
+    const inspection = Promise.withResolvers<never[]>();
+    mocks.host.inspectMutations.mockImplementationOnce(
+      () => inspection.promise
+    );
+    const retry = soup.retryGraphqlCacheInitialization();
+    expect(soup.graphqlDraftQueueBlocked()).toBe(true);
+    inspection.resolve([]);
+    await retry;
+    expect(soup.graphqlDraftQueueBlocked()).toBe(false);
+    expect(soup.graphqlCacheEnabled()).toBe(true);
+    expect(mocks.createWorkerCacheHost).toHaveBeenCalledTimes(2);
+    for (const [options] of mocks.createWorkerCacheHost.mock.calls) {
+      expect(options).toMatchObject({ scope: 'anonymous-scope' });
+    }
+  });
+
+  it('stops restarting the cache once a newer build took it over', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      mocks.failInitialization(
+        Object.assign(
+          new Error('a newer version of the app took over the local cache'),
+          { errorCode: 'cache-superseded' }
+        )
+      );
+      expect(soup.graphqlCacheRecoveryState()).toBe('recovery-required');
+      expect(soup.graphqlCacheEnabled()).toBe(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(mocks.createWorkerCacheHost).toHaveBeenCalledOnce();
+      expect(mocks.telemetryError).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps retrying while another context holds the owner lock', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      mocks.failInitialization(
+        Object.assign(new Error('owner lock is held by another context'), {
+          errorCode: 'owner-lock-unavailable',
+        })
+      );
+      expect(soup.graphqlCacheRecoveryState()).toBe('unavailable');
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(mocks.createWorkerCacheHost).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejects drafts from both retired and uncached transports after recovery', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    const { CacheBootstrapExhaustedError } = await import(
+      '@graphql-cache/worker/startup'
+    );
+    soup.getGraphqlSoupClient();
+    const old = soup.getGraphqlCacheHost();
+    mocks.failInitialization(
+      new CacheBootstrapExhaustedError('Failed to fetch')
+    );
+    await soup.retryGraphqlCacheInitialization();
+    const request = {
+      method: 'POST',
+      body: JSON.stringify({
+        query: 'mutation { saveEmailDraft(input: {}) { __typename } }',
+      }),
+    };
+    await expect(
+      soup.dssGraphqlFetch('http://dss.test/graphql', request, old)
+    ).rejects.toThrow('client was replaced');
+    await expect(
+      soup.dssGraphqlFetch('http://dss.test/graphql', request)
+    ).rejects.toThrow('client was replaced');
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it('does not enable a replacement that finishes inspection after sign-out', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    const { CacheBootstrapExhaustedError } = await import(
+      '@graphql-cache/worker/startup'
+    );
+    soup.getGraphqlSoupClient();
+    mocks.failInitialization(
+      new CacheBootstrapExhaustedError('Failed to fetch')
+    );
+    const inspected = Promise.withResolvers<void>();
+    const inspection = Promise.withResolvers<never[]>();
+    mocks.host.inspectMutations.mockImplementationOnce(() => {
+      inspected.resolve();
+      return inspection.promise;
+    });
+    const retry = soup.retryGraphqlCacheInitialization();
+    await inspected.promise;
+    soup.setGraphqlSoupSessionActive(false);
+    inspection.resolve([]);
+    await retry;
+    expect(soup.getGraphqlCacheHost()).toBeUndefined();
+    expect(soup.graphqlCacheEnabled()).toBe(false);
+    expect(soup.getGraphqlSoupClient()).toBe(mocks.plainClient);
+  });
+
+  it('reports synchronous cache construction failures before falling back', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = new Error('cache worker construction failed');
+    mocks.createWorkerCacheHost.mockImplementationOnce(() => {
+      throw error;
+    });
+    const soup = await import('./graphql-soup');
+
+    expect(soup.getGraphqlSoupClient()).toBe(mocks.realtimeClient);
+    expect(mocks.telemetryError).toHaveBeenCalledExactlyOnceWith(error, {
+      'error.source': 'graphql-cache',
+      'cache.backend': 'turso-wasm-opfs',
+      'cache.phase': 'initialization',
+    });
+  });
+
+  it('does not let telemetry failures prevent terminal-cache fallback', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mocks.telemetryError.mockImplementationOnce(() => {
+      throw new Error('telemetry unavailable');
+    });
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+
+    expect(() => mocks.failInitialization()).not.toThrow();
+    expect(mocks.telemetryError).toHaveBeenCalledOnce();
+    expect(soup.getGraphqlSoupClient()).toBe(mocks.realtimeClient);
+    expect(mocks.cleanupOrder()).toEqual(['subscriptions', 'host']);
+  });
+
+  it('unsubscribes cache operations before disposing a failed host', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    const cachedClient = soup.getGraphqlSoupClient();
+
+    const error = new Error('injected initialization failure');
+    mocks.failInitialization(error);
+
+    expect(mocks.telemetryError).toHaveBeenCalledExactlyOnceWith(error, {
+      'error.source': 'graphql-cache',
+      'cache.backend': 'turso-wasm-opfs',
+      'cache.phase': 'initialization',
+    });
+    // Late failure notifications from the old host do not emit duplicate logs.
+    mocks.failInitialization(error);
+    expect(mocks.telemetryError).toHaveBeenCalledOnce();
+    expect(cachedClient).not.toBe(mocks.realtimeClient);
+    expect(soup.getGraphqlSoupClient()).toBe(mocks.realtimeClient);
+    expect(soup.graphqlCacheEnabled()).toBe(false);
+    expect(mocks.cleanupOrder()).toEqual(['subscriptions', 'host']);
+    expect(mocks.toastFailure).toHaveBeenCalledWith('Local cache unavailable', {
+      subtext: `Queued changes are preserved. Update or reload ${brand().name} to recover local storage.`,
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'graphql cache async init failed; using uncached client',
+      expect.objectContaining({ message: 'injected initialization failure' })
+    );
+  });
+
+  it('does not hand out a host that is already unusable', async () => {
+    const soup = await import('./graphql-soup');
+    mocks.createWorkerCacheHost.mockImplementationOnce(() => ({
+      ...mocks.host,
+      disabled: true,
+    }));
+    soup.getGraphqlSoupClient();
+    expect(soup.getGraphqlSoupCacheHost()).toBeUndefined();
+    expect(soup.getGraphqlCacheHost()).toBeUndefined();
+  });
+
+  it('retires a failed host so the replaced client degrades instead of rejecting', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+    const exchangeHost = mocks.normalizedCacheExchange.mock.calls[0]?.[0] as
+      | CacheHost
+      | undefined;
+    expect(exchangeHost?.disabled).toBe(false);
+
+    mocks.failInitialization();
+
+    // Operations still running on the old client, and callers that captured
+    // the host, now miss to the network rather than "host was disposed".
+    expect(mocks.host.dispose).toHaveBeenCalledOnce();
+    expect(exchangeHost?.disabled).toBe(true);
+    await expect(
+      exchangeHost?.readQuery({ query: 'query Q { user { id } }' })
+    ).resolves.toEqual({ kind: 'miss' });
+    await expect(
+      exchangeHost?.search({ profile: 'quick-access-v1', limit: 10 })
+    ).resolves.toEqual({ documents: [], nextCursor: null });
+  });
+
+  it('moves reactive cache readers off a host abandoned mid-session', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+    const { createMemo, createRoot } = await import('solid-js');
+    const readers = createRoot((dispose) => ({
+      dispose,
+      enabled: createMemo(() => soup.graphqlCacheEnabled()),
+      host: createMemo(() => soup.getGraphqlSoupCacheHost()),
+    }));
+    expect(readers.enabled()).toBe(true);
+    expect(readers.host()).toBeDefined();
+
+    mocks.failInitialization();
+
+    expect(readers.enabled()).toBe(false);
+    expect(readers.host()).toBeUndefined();
+    readers.dispose();
+  });
+
+  it.each([
+    ['SaveEmailDraft', 'saveEmailDraft'],
+    ['DeleteEmailDraft', 'deleteEmailDraft'],
+  ])(
+    'prevents %s from overtaking preserved mutations through fallback transport',
+    async (name, field) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const soup = await import('./graphql-soup');
+      soup.getGraphqlSoupClient();
+      // Initialization may fail after callers have already captured a client.
+      mocks.failInitialization();
+      await expect(
+        soup.dssGraphqlFetch('https://dss.test/graphql', {
+          method: 'POST',
+          body: JSON.stringify({
+            query: `mutation ${name} { ${field}(input: { draftId: "draft" }) { __typename } }`,
+          }),
+        })
+      ).rejects.toThrow('queued changes are preserved');
+      expect(mocks.fetch).not.toHaveBeenCalled();
+
+      mocks.fetch.mockResolvedValueOnce(new Response('{}'));
+      await soup.dssGraphqlFetch('https://dss.test/graphql', {
+        method: 'POST',
+        body: JSON.stringify({ query: 'query Read { user { id } }' }),
+      });
+      expect(mocks.fetch).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('falls back quietly while another context holds the database', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const soup = await import('./graphql-soup');
+    const cachedClient = soup.getGraphqlSoupClient();
+
+    mocks.failInitialization(
+      Object.assign(new Error('owner lock is held by another context'), {
+        errorCode: 'owner-lock-unavailable',
+      })
+    );
+
+    // Expected after a deploy or while a closing tab lets go: no toast and no
+    // error report, but the cache is off for this page session and its host
+    // is retired.
+    expect(mocks.toastFailure).not.toHaveBeenCalled();
+    expect(mocks.telemetryError).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledExactlyOnceWith(
+      '[graphql-cache] owner lock is held by another context; using the network while waiting to retry'
+    );
+    expect(mocks.host.dispose).toHaveBeenCalledOnce();
+    expect(soup.graphqlCacheEnabled()).toBe(false);
+    expect(soup.getGraphqlSoupClient()).not.toBe(cachedClient);
+  });
+
+  it('moves the page to a newer build that took the database over', async () => {
+    const soup = await import('./graphql-soup');
+    soup.getGraphqlSoupClient();
+    expect(mocks.reloadForNewerBuild).not.toHaveBeenCalled();
+
+    mocks.supersede();
+
+    expect(mocks.reloadForNewerBuild).toHaveBeenCalledOnce();
+    expect(mocks.toastFailure).not.toHaveBeenCalled();
+  });
+});
+
+it('preserves canonical external chat identity and notification metadata through GraphQL', async () => {
+  const { mapGraphqlNotification } = await import('./graphql-soup');
+  const mapped = mapGraphqlNotification({
+    __typename: 'GraphqlNotification',
+    id: 'notification',
+    eventType: 'external_chat_message',
+    entityId: 'chat-1',
+    entityType: 'DOCUMENT',
+    targetEntityType: 'EXTERNAL_CHAT',
+    state: 'UNSEEN',
+    sent: true,
+    senderId: null,
+    createdAt: '2026-10-21T10:00:00Z',
+    updatedAt: '2026-10-21T10:00:00Z',
+    viewedAt: null,
+    metadata: {
+      __typename: 'GraphqlExternalChatMessageMetadata',
+      externalChatProvider: 'whatsapp',
+      externalChatName: 'Design Crit',
+      externalChatMessageId: 'message-1',
+    },
+  });
+  expect(mapped).toMatchObject({
+    entity_type: 'external_chat',
+    entity_id: 'chat-1',
+    notification_metadata: {
+      tag: 'external_chat_message',
+      content: {
+        provider: 'whatsapp',
+        chatName: 'Design Crit',
+        messageId: 'message-1',
+      },
+    },
+  });
+});

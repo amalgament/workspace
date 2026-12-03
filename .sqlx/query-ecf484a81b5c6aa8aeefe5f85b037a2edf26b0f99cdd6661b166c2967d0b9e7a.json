@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO site_browser_days (team_id, day, used_ms)\n               VALUES ($1, (now() AT TIME ZONE 'UTC')::date, $2)\n               ON CONFLICT (team_id, day) DO UPDATE\n                   SET used_ms = site_browser_days.used_ms + EXCLUDED.used_ms\n                   WHERE site_browser_days.used_ms + EXCLUDED.used_ms <= $3\n               RETURNING day AS \"day!\" ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ecf484a81b5c6aa8aeefe5f85b037a2edf26b0f99cdd6661b166c2967d0b9e7a"
+}

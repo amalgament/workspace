@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_agent_action_day\n            SET free_used = GREATEST(free_used - $3, 0)\n            WHERE platform_org_id = $1 AND day = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8a69498d09ee8d759af855d35e8673fd4d8b117d8077e97119d6a49d4191325a"
+}

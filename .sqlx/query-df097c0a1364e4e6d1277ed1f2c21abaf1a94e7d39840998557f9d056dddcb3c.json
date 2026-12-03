@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_stretch SET last_alive_at = GREATEST(last_alive_at, $2)\n               WHERE run_id = ANY($1) AND stopped_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df097c0a1364e4e6d1277ed1f2c21abaf1a94e7d39840998557f9d056dddcb3c"
+}

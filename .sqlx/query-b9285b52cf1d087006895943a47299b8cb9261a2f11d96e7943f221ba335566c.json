@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_staff_cost_day SET alerted = FALSE\n            WHERE platform_user_id = $1 AND day = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9285b52cf1d087006895943a47299b8cb9261a2f11d96e7943f221ba335566c"
+}

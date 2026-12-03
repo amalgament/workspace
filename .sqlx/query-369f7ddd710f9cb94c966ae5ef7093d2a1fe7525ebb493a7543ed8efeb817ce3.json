@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM worker_crm_days WHERE day < (now() AT TIME ZONE 'UTC')::date - 2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "369f7ddd710f9cb94c966ae5ef7093d2a1fe7525ebb493a7543ed8efeb817ce3"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_microsoft_scopes s SET grant_generation = l.grant_generation, updated_at = now()\n                FROM email_links l WHERE l.id = s.link_id AND s.link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e7c2dcc7bc7f9d50141f3bede734560c173260f3a7198c6a3688d0a539f3f50e"
+}

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH noted AS (\n                INSERT INTO amalgament_support_staff_verdict (macro_user_id, session_seen_at)\n                SELECT seat.macro_user_id, NOW()\n                FROM amalgament_staff_seat seat\n                WHERE lower(seat.macro_user_id) = lower($1)\n                ON CONFLICT (macro_user_id) DO UPDATE SET session_seen_at = NOW()\n                RETURNING macro_user_id\n            )\n            SELECT seat.macro_user_id, seat.platform_user_id, seat.platform_org_id\n            FROM noted\n            JOIN amalgament_staff_seat seat ON seat.macro_user_id = noted.macro_user_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "macro_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b5864b050955cc3e36e7ab683d53859e8d987567b0f1baebd348b5e80dc449aa"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT i.kind AS \"kind!\", i.value AS \"value!\"\n               FROM crm_identities i\n               WHERE i.team_id = $1 AND i.contact_id = $2 AND i.kind IN ('email', 'phone')\n               UNION\n               SELECT 'email', ce.email\n               FROM crm_contact_emails ce\n               JOIN crm_contacts ct ON ct.id = ce.contact_id\n               WHERE ce.contact_id = $2 AND ct.team_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "value!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "8369b6b0e3bed026707818d59da2685f2ee869d04159d1c0a85785207ed9e59e"
+}

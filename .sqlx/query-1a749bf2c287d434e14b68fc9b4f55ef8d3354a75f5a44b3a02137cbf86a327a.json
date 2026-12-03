@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_launch_code\n            SET consumed_at = NOW()\n            WHERE code_hash = $1 AND state_hash = $2\n              AND purpose = $3::text::amalgament_launch_purpose\n              AND consumed_at IS NULL AND expires_at > NOW()\n            RETURNING macro_user_id, platform_user_id, platform_org_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "macro_user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1a749bf2c287d434e14b68fc9b4f55ef8d3354a75f5a44b3a02137cbf86a327a"
+}

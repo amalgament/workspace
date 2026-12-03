@@ -1,0 +1,15 @@
+[package]
+edition = "2024"
+name = "brand"
+publish = false
+version = "0.1.0"
+
+[features]
+default = ["env"]
+# Read `BRAND_*` overrides through `macro_env_var` (so `APP_SECRETS_JSON` is
+# honored). Browser (wasm) engines turn it off and use the defaults; they
+# also stay off `workspace-hack`, so this crate does not depend on it.
+env = ["dep:macro_env_var"]
+
+[dependencies]
+macro_env_var = { path = "../macro_env_var", optional = true }

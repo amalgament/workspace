@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT state FROM crm_contact_dnd\n         WHERE team_id = $1 AND address_kind = $2 AND address = $3 AND channel = $4\n         FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "state",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bdd53c681fee9146803ba288792f1d12d1357a4da30dfa96ba180158407d8519"
+}

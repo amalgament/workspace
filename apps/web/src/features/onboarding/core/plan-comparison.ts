@@ -1,0 +1,22 @@
+import { PLAN_USAGE_LABELS } from '../../paywall/plans';
+
+/** Feature comparison shown below the unchanged trial offer. */
+export const PLAN_COMPARISON = [
+  { feature: 'AI usage', values: PLAN_USAGE_LABELS },
+  {
+    feature: 'Connected email accounts',
+    values: { free: 'Up to 2', premium: 'Unlimited', max: 'Unlimited' },
+  },
+  {
+    feature: 'AI models',
+    values: { free: 'Claude Haiku', premium: 'All models', max: 'All models' },
+  },
+  {
+    feature: 'Storage',
+    values: { free: '5 GB', premium: '100 GB', max: '1 TB' },
+  },
+  {
+    feature: 'Calls, recording & transcription',
+    values: { free: 'Not included', premium: 'Included', max: 'Included' },
+  },
+] as const;

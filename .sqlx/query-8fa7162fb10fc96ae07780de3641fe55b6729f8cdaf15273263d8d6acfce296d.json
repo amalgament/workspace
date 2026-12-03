@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_sync_policy SET cadence_checked_at = NULL\n            WHERE link_id = $1 AND cadence_checked_at <= now() - make_interval(secs => $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8fa7162fb10fc96ae07780de3641fe55b6729f8cdaf15273263d8d6acfce296d"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT (\n                amalgament_staff_usage_micros($1, $2)\n                + COALESCE((\n                    SELECT outside_micros + prepaid_ai_micros FROM amalgament_staff_cost_day\n                    WHERE platform_user_id = $1 AND day = $2\n                ), 0)\n            )::bigint AS \"spent!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "spent!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5ee0edd4ba01b0e3e2d25a52f5db30803d126e03bae6a6ae75a83c207445f74e"
+}

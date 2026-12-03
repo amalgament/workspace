@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Connection</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
+      main { max-width: 30rem; margin: 2rem; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <main id="connect" aria-live="polite">
+      Authorization finished. You can close this window and return to the app.
+    </main>
+    <script type="module">
+      // The provider returns the user here after consent. The app that
+      // started the flow completes the connection itself; this page only
+      // reports the outcome. Nothing in the query string is kept.
+      const status = new URLSearchParams(window.location.search).get('status');
+      history.replaceState(null, '', window.location.pathname);
+      if (status && status !== 'success') {
+        document.getElementById('connect').textContent =
+          'Authorization did not finish. Close this window and try again in the app.';
+      } else {
+        window.close();
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calendar_outlook_work w\n                SET next_run_at = LEAST(w.next_run_at, now() + interval '1 hour')\n                FROM calendar_accounts a WHERE a.email_link_id = ANY($1) AND w.account_id = a.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f96631dad2800e0f3c9559f85e4eb3acbdc4d7602dce271aa57ea10fad87eb7"
+}

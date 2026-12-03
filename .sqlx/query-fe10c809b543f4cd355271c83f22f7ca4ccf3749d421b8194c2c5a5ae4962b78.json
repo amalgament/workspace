@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            COUNT(*) FILTER (WHERE share_id = $1 AND used_at >= $2) AS \"last_minute!\",\n            COUNT(*) FILTER (WHERE used_at >= $2) AS \"connection_last_minute!\",\n            COUNT(*) FILTER (WHERE used_at >= $3) AS \"today!\",\n            COUNT(*) FILTER (WHERE used_at >= $3 AND NOT read_only) AS \"writes_today!\"\n        FROM connection_share_uses\n        WHERE owner_id = $4 AND app_slug = $5 AND account_id = $6\n            AND outcome <> 'refused' AND used_at >= LEAST($2, $3)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "last_minute!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "connection_last_minute!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "today!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "writes_today!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "fe10c809b543f4cd355271c83f22f7ca4ccf3749d421b8194c2c5a5ae4962b78"
+}

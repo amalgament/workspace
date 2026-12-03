@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                (c.prompt_usd_per_mtok * f.fee)::real AS \"input!\",\n                (c.completion_usd_per_mtok * f.fee)::real AS \"output!\",\n                -- A missing cache rate is billed at input for reads and\n                -- 1.25x input for writes (the dearest common write rate), so\n                -- a catalog model is never unpriced or billed under cost.\n                (COALESCE(c.cache_read_usd_per_mtok, c.prompt_usd_per_mtok) * f.fee)::real AS \"cache_read!\",\n                (COALESCE(c.cache_write_usd_per_mtok, c.prompt_usd_per_mtok * 1.25) * f.fee)::real AS \"cache_write!\",\n                c.long_threshold_tokens,\n                (c.long_prompt_usd_per_mtok * f.fee)::real AS long_input,\n                (c.long_completion_usd_per_mtok * f.fee)::real AS long_output,\n                (COALESCE(c.long_cache_read_usd_per_mtok, c.long_prompt_usd_per_mtok) * f.fee)::real AS long_cache_read,\n                (COALESCE(c.long_cache_write_usd_per_mtok, c.long_prompt_usd_per_mtok * 1.25) * f.fee)::real AS long_cache_write\n            FROM ai_model_catalog c\n            CROSS JOIN LATERAL (SELECT 1 + c.fee_bps::numeric / 10000 AS fee) f\n            WHERE lower(c.model_id) = lower($1)\n            -- An exact match wins over a case variant.\n            ORDER BY c.model_id = $1 DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "input!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 1,
+        "name": "output!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 2,
+        "name": "cache_read!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 3,
+        "name": "cache_write!",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 4,
+        "name": "long_threshold_tokens",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "long_input",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 6,
+        "name": "long_output",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 7,
+        "name": "long_cache_read",
+        "type_info": "Float4"
+      },
+      {
+        "ordinal": 8,
+        "name": "long_cache_write",
+        "type_info": "Float4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "587984358f9b7e9ebe01bea177c9db2439659761366bba53ca58b72427b76ed9"
+}

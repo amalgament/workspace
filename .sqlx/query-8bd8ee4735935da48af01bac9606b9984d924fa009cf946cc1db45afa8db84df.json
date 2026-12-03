@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM amalgament_staff_seat WHERE macro_user_id = $1) AS \"seat!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seat!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "8bd8ee4735935da48af01bac9606b9984d924fa009cf946cc1db45afa8db84df"
+}

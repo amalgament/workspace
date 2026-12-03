@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_webhooks SET enabled = false, revoked_at = now()\n             WHERE worker_id = $1 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9e110ca475d759da67645ba0392e9a21b4b4339cbe714aee7060577bd232a18f"
+}

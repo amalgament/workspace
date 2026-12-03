@@ -1,0 +1,19 @@
+{
+  "version": "01a1dbd6-47f4-76e4-9387-8c6886e77dab",
+  "provider": "vercel",
+  "model": "amazon/nova-micro",
+  "effectiveAt": "2026-11-14T00:00:00Z",
+  "validUntil": "2027-02-14T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models",
+  "verifiedAt": "2026-11-14T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 35000,
+    "outputPicoUsdPerToken": 140000,
+    "cacheReadPicoUsdPerToken": 8700,
+    "cacheWritePicoUsdPerToken": 35000,
+    "reasoningPicoUsdPerToken": 140000
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "version": "01a1f4b6-b4a6-748f-9a66-601e19f6a1bb",
+  "provider": "vercel",
+  "model": "minimax/minimax-m3",
+  "effectiveAt": "2026-11-19T00:00:00Z",
+  "validUntil": "2027-02-19T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models/minimax/minimax-m3/endpoints",
+  "verifiedAt": "2026-11-19T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 300000,
+    "outputPicoUsdPerToken": 1200000,
+    "cacheReadPicoUsdPerToken": 60000,
+    "cacheWritePicoUsdPerToken": 300000,
+    "reasoningPicoUsdPerToken": 1200000
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT review_id, one_click FROM import_run\n            WHERE user_id = $1 AND source = $2 AND status = 'running'\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "review_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "one_click",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "bae5d59e211d1352a703acea0fecd258f19ab77c1e77bee714fe77da2bcaf737"
+}

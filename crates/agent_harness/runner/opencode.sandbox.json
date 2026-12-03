@@ -1,0 +1,124 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": [
+    "anthropic"
+  ],
+  "model": "anthropic/claude-sonnet-5-5",
+  "small_model": "anthropic/claude-haiku-5-5",
+  "provider": {
+    "anthropic": {
+      "options": {
+        "baseURL": "{env:ANTHROPIC_BASE_URL}"
+      },
+      "models": {
+        "claude-sonnet-5-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        },
+        "claude-haiku-5-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        },
+        "claude-opus-5-5": {
+          "limit": {
+            "context": 200000,
+            "input": 180000,
+            "output": 32000
+          }
+        }
+      }
+    }
+  },
+  "instructions": [
+    "{env:OPENCODE_RUNNER_DIR}/RUNNER.md"
+  ],
+  "share": "disabled",
+  "autoupdate": false,
+  "snapshot": false,
+  "lsp": false,
+  "formatter": false,
+  "permission": {
+    "*": "allow",
+    "external_directory": "deny"
+  },
+  "mcp": {
+    "servers": {
+      "macro": {
+        "type": "remote",
+        "url": "{env:EGRESS_URL}/mcp-macro",
+        "headers": {
+          "Authorization": "Bearer {env:MACRO_SESSION_TOKEN}"
+        },
+        "codemode": false,
+        "oauth": false
+      },
+      "macro_internal": {
+        "type": "remote",
+        "url": "{env:EGRESS_URL}/mcp/internal",
+        "headers": {
+          "Authorization": "Bearer {env:MACRO_SESSION_TOKEN}"
+        },
+        "codemode": false,
+        "oauth": false
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "macro_*",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "write",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "glob",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "grep",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ],
+  "agents": {
+    "title": {
+      "disabled": true
+    }
+  }
+}

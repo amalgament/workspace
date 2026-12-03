@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO crm_unsubscribe_links (token_sha256, team_id, address)\n             SELECT $1, team, $3 FROM UNNEST($2::uuid[]) AS team",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "79145cda4e303ab0e27f01fbf77ca9957f580daa0ead97731a324d49061b4af6"
+}

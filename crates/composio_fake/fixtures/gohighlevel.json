@@ -1,0 +1,3916 @@
+{
+  "source": "gohighlevel",
+  "importer_commit": "24c501857",
+  "known_gaps": [
+    {
+      "id": "GAP-GHL-OPP-CF",
+      "title": "Opportunity custom fields are not copied to deals",
+      "current": "Deal entries have no FX Deal Region / FX Commission Pct / FX Expected Close / FX Rush / FX Referral Partner values, even when chosen on the plan.",
+      "desired": "Each chosen opportunity field is a column on the deal pipeline with the fixture value.",
+      "lead": "Hypothesis, not verified: snapshot.rs reads an opportunity custom field value from `value` or `fieldValue` only; if the HighLevel search answer carries typed keys (for example fieldValueString) the value reads as null and is dropped."
+    },
+    {
+      "id": "GAP-GHL-NOTES",
+      "title": "Contact notes are not read",
+      "current": "No Notes field on any contact; the plan warns 'GoHighLevel contact notes were not read'. client.rs maps Notes to GhlTool::Unavailable (the highlevel_mcp toolkit has no notes tool).",
+      "desired": "Notes field on the contact entry with 'YYYY-MM-DD: body' lines."
+    },
+    {
+      "id": "GAP-GHL-DND-UNKNOWN",
+      "title": "Do not contact is Unknown for everyone not opted out",
+      "current": "'Do not contact' = Unknown unless dnd is false AND Email, SMS, Call and WhatsApp are each stated inactive (snapshot.rs do_not_contact).",
+      "desired": "'Do not contact' = No for a contact HighLevel shows as not opted out."
+    },
+    {
+      "id": "GAP-GHL-PHONE-ONLY",
+      "title": "Phone-only contacts are skipped",
+      "current": "Refused with 'It has no email address; CRM contacts are kept by email.'",
+      "desired": "Imported (keyed by phone or another id)."
+    }
+  ],
+  "custom_fields": {
+    "contact": [
+      {
+        "key": "fx_lead_score",
+        "name": "FX Lead Score",
+        "type": "number"
+      },
+      {
+        "key": "fx_renewal_date",
+        "name": "FX Renewal Date",
+        "type": "date"
+      },
+      {
+        "key": "fx_loan_type",
+        "name": "FX Loan Type",
+        "type": "dropdown",
+        "options": [
+          "Purchase",
+          "Refinance",
+          "HELOC"
+        ]
+      },
+      {
+        "key": "fx_newsletter",
+        "name": "FX Newsletter",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ]
+      },
+      {
+        "key": "fx_referral_note",
+        "name": "FX Referral Note",
+        "type": "text"
+      }
+    ],
+    "opportunity": [
+      {
+        "key": "fx_deal_region",
+        "name": "FX Deal Region",
+        "type": "dropdown",
+        "options": [
+          "North",
+          "South",
+          "East",
+          "West"
+        ]
+      },
+      {
+        "key": "fx_commission_pct",
+        "name": "FX Commission Pct",
+        "type": "number"
+      },
+      {
+        "key": "fx_expected_close",
+        "name": "FX Expected Close",
+        "type": "date"
+      },
+      {
+        "key": "fx_rush",
+        "name": "FX Rush",
+        "type": "checkbox",
+        "options": [
+          "Yes"
+        ]
+      },
+      {
+        "key": "fx_referral_partner",
+        "name": "FX Referral Partner",
+        "type": "text"
+      }
+    ]
+  },
+  "pipelines": [
+    {
+      "key": "p_purchase",
+      "name": "FX Purchase Pipeline",
+      "stages": [
+        "New Lead",
+        "Contacted",
+        "Application",
+        "Underwriting",
+        "Closed"
+      ]
+    },
+    {
+      "key": "p_refi",
+      "name": "FX Refi Pipeline",
+      "stages": [
+        "Inquiry",
+        "Quote Sent",
+        "Locked",
+        "Funded"
+      ]
+    }
+  ],
+  "contacts": [
+    {
+      "key": "c01",
+      "first_name": "Hana",
+      "last_name": "Juniperly",
+      "name": "Hana Juniperly",
+      "email": "hana.juniperly.c01@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c01"
+      ],
+      "custom": {
+        "fx_lead_score": 37,
+        "fx_renewal_date": "2027-01-10",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c01",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "37",
+          "FX Renewal Date": "2027-01-10",
+          "FX Loan Type": "Refinance",
+          "Tasks": "Open: fxt01 Call back about rate lock (due 2026-12-02). Ask about float-down."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c02",
+      "first_name": "Omar",
+      "last_name": "Thistlewood",
+      "name": "Omar Thistlewood",
+      "email": "omar.thistlewood.c02@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c02"
+      ],
+      "custom": {
+        "fx_lead_score": 74,
+        "fx_renewal_date": "2027-01-19",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c02",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "74",
+          "FX Renewal Date": "2027-01-19",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes",
+          "Tasks": "Done: fxt02 Send disclosure packet (due 2026-12-06). Use the 2027 template."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c03",
+      "first_name": "Vera",
+      "last_name": "Larkspur",
+      "name": "Vera Larkspur",
+      "email": "vera.larkspur.c03@example.com",
+      "phone": "+12015550102",
+      "tags": [
+        "fx-seed",
+        "fx-c03"
+      ],
+      "custom": {
+        "fx_lead_score": 11,
+        "fx_renewal_date": "2027-01-28",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #3; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c03",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "11",
+          "FX Renewal Date": "2027-01-28",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #3; prefers email, not calls",
+          "Tasks": "Open: fxt03 Collect pay stubs (due 2026-12-10). Two most recent."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c04",
+      "first_name": "Dario",
+      "last_name": "Brindlewick",
+      "name": "Dario Brindlewick",
+      "email": "dario.brindlewick.c04@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c04",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 48,
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c04",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "48",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c05",
+      "first_name": "Kaito",
+      "last_name": "Nettlefield",
+      "name": "Kaito Nettlefield",
+      "email": "kaito.nettlefield.c05@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c05",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-02-15",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": true,
+        "sms": true,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Yes",
+          "channels": "Email, SMS",
+          "desired": "Yes"
+        },
+        "tags_set": [
+          "fx-c05",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-02-15",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c06",
+      "first_name": "Rosa",
+      "last_name": "Dunmoor",
+      "name": "Rosa Dunmoor",
+      "email": "rosa.dunmoor.c06@example.com",
+      "phone": "+12015550105",
+      "tags": [
+        "fx-seed",
+        "fx-c06"
+      ],
+      "custom": {
+        "fx_lead_score": 22,
+        "fx_renewal_date": "2027-02-24",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #6; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c06",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "22",
+          "FX Renewal Date": "2027-02-24",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #6; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c07",
+      "first_name": "Yusuf",
+      "last_name": "Pebbleworth",
+      "name": "Yusuf Pebbleworth",
+      "email": "yusuf.pebbleworth.c07@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c07"
+      ],
+      "custom": {
+        "fx_lead_score": 59,
+        "fx_renewal_date": "2027-03-05"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c07",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "59",
+          "FX Renewal Date": "2027-03-05"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c08",
+      "first_name": "Gus",
+      "last_name": "Glimmerton",
+      "name": "Gus Glimmerton",
+      "email": "gus.glimmerton.c08@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c08",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 96,
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c08",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "96",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c09",
+      "first_name": "Zoë",
+      "last_name": "Ålvik",
+      "name": "Zoë Ålvik",
+      "email": "zoe.alvik.c09@example.com",
+      "phone": "+12015550108",
+      "tags": [
+        "fx-seed",
+        "fx-c09",
+        "café-list"
+      ],
+      "custom": {
+        "fx_lead_score": 33,
+        "fx_renewal_date": "2027-03-23",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #2; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c09",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "33",
+          "FX Renewal Date": "2027-03-23",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #2; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c10",
+      "first_name": "José",
+      "last_name": "Ñandú",
+      "name": "José Ñandú",
+      "email": "jose.nandu.c10@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c10",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_lead_score": 70,
+        "fx_renewal_date": "2027-04-01",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #3; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c10",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "70",
+          "FX Renewal Date": "2027-04-01",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #3; prefers email, not calls",
+          "Tasks": "Open: fxt04 Schedule appraisal (due 2026-12-15). Prefers mornings; ask for ñ spelling check."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c11",
+      "first_name": "Łucja",
+      "last_name": "Żebrowska",
+      "name": "Łucja Żebrowska",
+      "email": "lucja.zebrowska.c11@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c11"
+      ],
+      "custom": {
+        "fx_lead_score": 7,
+        "fx_renewal_date": "2027-04-10",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #4; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c11",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "7",
+          "FX Renewal Date": "2027-04-10",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #4; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c12",
+      "first_name": "Søren",
+      "last_name": "Øvergård",
+      "name": "Søren Øvergård",
+      "email": "soren.overgard.c12@example.org",
+      "phone": "+12015550111",
+      "tags": [
+        "fx-seed",
+        "fx-c12",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 44,
+        "fx_renewal_date": "2027-04-19",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #5; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c12",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "44",
+          "FX Renewal Date": "2027-04-19",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #5; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c13",
+      "first_name": "Nguyễn",
+      "last_name": "Thị Lan",
+      "name": "Nguyễn Thị Lan",
+      "email": "nguyen.thi-lan.c13@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c13"
+      ],
+      "custom": {
+        "fx_lead_score": 81,
+        "fx_renewal_date": "2027-04-28",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #6; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c13",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "81",
+          "FX Renewal Date": "2027-04-28",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #6; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c14",
+      "first_name": "小明",
+      "last_name": "王",
+      "name": "小明 王",
+      "email": "x.x.c14@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c14"
+      ],
+      "custom": {
+        "fx_lead_score": 18,
+        "fx_renewal_date": "2027-05-07",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #0; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c14",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "18",
+          "FX Renewal Date": "2027-05-07",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #0; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c15",
+      "first_name": "Farah",
+      "last_name": "Copperstone",
+      "name": "Farah Copperstone",
+      "email": "farah.copperstone.c15@example.com",
+      "phone": "+12015550114",
+      "tags": [
+        "fx-seed",
+        "fx-c15",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-05-16",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #1; prefers email, not calls"
+      },
+      "dnd": {
+        "email": true,
+        "sms": true,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Yes",
+          "channels": "Email, SMS",
+          "desired": "Yes"
+        },
+        "tags_set": [
+          "fx-c15",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-05-16",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #1; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c16",
+      "first_name": "Ελένη",
+      "last_name": "Δοκιμή",
+      "name": "Ελένη Δοκιμή",
+      "email": "x.x.c16@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c16",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 92,
+        "fx_renewal_date": "2027-05-25",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #2; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c16",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "92",
+          "FX Renewal Date": "2027-05-25",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #2; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c17",
+      "first_name": "Renée",
+      "last_name": "D'Arcy-Lefèvre",
+      "name": "Renée D'Arcy-Lefèvre",
+      "email": "renee.d-arcy-lefevre.c17@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c17"
+      ],
+      "custom": {
+        "fx_lead_score": 29,
+        "fx_renewal_date": "2027-06-03",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #3; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": true,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c17",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "29",
+          "FX Renewal Date": "2027-06-03",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #3; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c18",
+      "first_name": "Bram",
+      "last_name": "Quarrystone",
+      "name": "Bram Quarrystone",
+      "email": "bram.quarrystone.c18@example.com",
+      "phone": "+12015550117",
+      "tags": [
+        "fx-seed",
+        "fx-c18",
+        "café-list"
+      ],
+      "custom": {
+        "fx_lead_score": 66,
+        "fx_renewal_date": "2027-06-12",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #4; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c18",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "66",
+          "FX Renewal Date": "2027-06-12",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #4; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c19",
+      "first_name": "Ines",
+      "last_name": "Hazelbrook",
+      "name": "Ines Hazelbrook",
+      "email": "ines.hazelbrook.c19@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c19"
+      ],
+      "custom": {
+        "fx_lead_score": 3,
+        "fx_renewal_date": "2027-06-21",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c19",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "3",
+          "FX Renewal Date": "2027-06-21",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c20",
+      "first_name": "Priya",
+      "last_name": "Quillfeather",
+      "name": "Priya Quillfeather",
+      "email": "priya.quillfeather.c20@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c20",
+        "open-house",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c20",
+          "fx-seed",
+          "newsletter",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c21",
+      "first_name": "Wes",
+      "last_name": "Juniperly",
+      "name": "Wes Juniperly",
+      "email": "wes.juniperly.c21@example.com",
+      "phone": "+12015550120",
+      "tags": [
+        "fx-seed",
+        "fx-c21"
+      ],
+      "custom": {
+        "fx_lead_score": 77,
+        "fx_renewal_date": "2027-07-09",
+        "fx_referral_note": "Referred by partner #0; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c21",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "77",
+          "FX Renewal Date": "2027-07-09",
+          "FX Referral Note": "Referred by partner #0; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c22",
+      "first_name": "Elif",
+      "last_name": "Thistlewood",
+      "name": "Elif Thistlewood",
+      "email": "elif.thistlewood.c22@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c22"
+      ],
+      "custom": {
+        "fx_lead_score": 14,
+        "fx_renewal_date": "2027-07-18",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c22",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "14",
+          "FX Renewal Date": "2027-07-18",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c23",
+      "first_name": "Lena",
+      "last_name": "Larkspur",
+      "name": "Lena Larkspur",
+      "email": "lena.larkspur.c23@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c23"
+      ],
+      "custom": {
+        "fx_lead_score": 51,
+        "fx_renewal_date": "2027-07-27",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c23",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "51",
+          "FX Renewal Date": "2027-07-27",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c24",
+      "first_name": "Sven",
+      "last_name": "Brindlewick",
+      "name": "Sven Brindlewick",
+      "email": "sven.brindlewick.c24@example.org",
+      "phone": "+12015550123",
+      "tags": [
+        "fx-seed",
+        "fx-c24",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 88,
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #3; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c24",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "88",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #3; prefers email, not calls"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c25",
+      "first_name": "Ada",
+      "last_name": "Nettlefield",
+      "name": "Ada Nettlefield",
+      "email": "ada.nettlefield.c25@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c25",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-08-14",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": true,
+        "sms": true,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Yes",
+          "channels": "Email, SMS",
+          "desired": "Yes"
+        },
+        "tags_set": [
+          "fx-c25",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-08-14",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c26",
+      "first_name": "Hana",
+      "last_name": "Dunmoor",
+      "name": "Hana Dunmoor",
+      "email": "hana.dunmoor.c26@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c26"
+      ],
+      "custom": {
+        "fx_lead_score": 62,
+        "fx_renewal_date": "2027-08-23",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c26",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "62",
+          "FX Renewal Date": "2027-08-23",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c27",
+      "first_name": "Omar",
+      "last_name": "Pebbleworth",
+      "name": "Omar Pebbleworth",
+      "email": "omar.pebbleworth.c27@example.com",
+      "phone": "+12015550126",
+      "tags": [
+        "fx-seed",
+        "fx-c27",
+        "café-list"
+      ],
+      "custom": {
+        "fx_lead_score": 99,
+        "fx_renewal_date": "2027-09-01",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #6; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c27",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "99",
+          "FX Renewal Date": "2027-09-01",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #6; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c28",
+      "first_name": "Vera",
+      "last_name": "Glimmerton",
+      "name": "Vera Glimmerton",
+      "email": "vera.glimmerton.c28@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c28",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 36,
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c28",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "36",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c29",
+      "first_name": "Dario",
+      "last_name": "Rowanby",
+      "name": "Dario Rowanby",
+      "email": "dario.rowanby.c29@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c29"
+      ],
+      "custom": {
+        "fx_lead_score": 73,
+        "fx_renewal_date": "2027-09-19",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c29",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "73",
+          "FX Renewal Date": "2027-09-19",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c30",
+      "first_name": "Kaito",
+      "last_name": "Inkwater",
+      "name": "Kaito Inkwater",
+      "email": "kaito.inkwater.c30@example.com",
+      "phone": "+12015550129",
+      "tags": [
+        "fx-seed",
+        "fx-c30",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-09-28",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #2; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c30",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-09-28",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #2; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c31",
+      "first_name": "Rosa",
+      "last_name": "Marrowby",
+      "name": "Rosa Marrowby",
+      "email": "rosa.marrowby.c31@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c31"
+      ],
+      "custom": {
+        "fx_lead_score": 47,
+        "fx_renewal_date": "2027-10-07",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c31",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "47",
+          "FX Renewal Date": "2027-10-07",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c32",
+      "first_name": "Yusuf",
+      "last_name": "Kettleburn",
+      "name": "Yusuf Kettleburn",
+      "email": "yusuf.kettleburn.c32@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c32",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 84,
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c32",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "84",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c33",
+      "first_name": "Gus",
+      "last_name": "Ashcombe",
+      "name": "Gus Ashcombe",
+      "email": "gus.ashcombe.c33@example.com",
+      "phone": "+12015550132",
+      "tags": [
+        "fx-seed",
+        "fx-c33"
+      ],
+      "custom": {
+        "fx_lead_score": 21,
+        "fx_renewal_date": "2027-10-25",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #5; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c33",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "21",
+          "FX Renewal Date": "2027-10-25",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #5; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c34",
+      "first_name": "Nora",
+      "last_name": "Mossgrave",
+      "name": "Nora Mossgrave",
+      "email": "nora.mossgrave.c34@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c34"
+      ],
+      "custom": {
+        "fx_lead_score": 58,
+        "fx_renewal_date": "2027-11-03",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c34",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "58",
+          "FX Renewal Date": "2027-11-03",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c35",
+      "first_name": "Uma",
+      "last_name": "Copperstone",
+      "name": "Uma Copperstone",
+      "email": "uma.copperstone.c35@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c35",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-11-12"
+      },
+      "dnd": {
+        "email": true,
+        "sms": true,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Yes",
+          "channels": "Email, SMS",
+          "desired": "Yes"
+        },
+        "tags_set": [
+          "fx-c35",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-11-12"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c36",
+      "first_name": "Cleo",
+      "last_name": "Oakhaven",
+      "name": "Cleo Oakhaven",
+      "email": "cleo.oakhaven.c36@example.org",
+      "phone": "+12015550135",
+      "tags": [
+        "fx-seed",
+        "fx-c36",
+        "open-house",
+        "café-list"
+      ],
+      "custom": {
+        "fx_lead_score": 32,
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #1; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c36",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "32",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #1; prefers email, not calls"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c37",
+      "first_name": "Jonah",
+      "last_name": "Fernhollow",
+      "name": "Jonah Fernhollow",
+      "email": "jonah.fernhollow.c37@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c37"
+      ],
+      "custom": {
+        "fx_lead_score": 69,
+        "fx_renewal_date": "2027-11-30",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c37",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "69",
+          "FX Renewal Date": "2027-11-30",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c38",
+      "first_name": "Quinn",
+      "last_name": "Quarrystone",
+      "name": "Quinn Quarrystone",
+      "email": "quinn.quarrystone.c38@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c38"
+      ],
+      "custom": {
+        "fx_lead_score": 6,
+        "fx_renewal_date": "2027-12-09",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c38",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "6",
+          "FX Renewal Date": "2027-12-09",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c39",
+      "first_name": "Xenia",
+      "last_name": "Hazelbrook",
+      "name": "Xenia Hazelbrook",
+      "email": "xenia.hazelbrook.c39@example.com",
+      "phone": "+12015550138",
+      "tags": [
+        "fx-seed",
+        "fx-c39"
+      ],
+      "custom": {
+        "fx_lead_score": 43,
+        "fx_renewal_date": "2027-12-18",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #4; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c39",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "43",
+          "FX Renewal Date": "2027-12-18",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #4; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c40",
+      "first_name": "Farah",
+      "last_name": "Quillfeather",
+      "name": "Farah Quillfeather",
+      "email": "farah.quillfeather.c40@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c40",
+        "open-house",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": true
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "No",
+          "channels": null,
+          "desired": "No",
+          "note": "Control: dnd false and Email/SMS/Call/WhatsApp each inactive."
+        },
+        "tags_set": [
+          "fx-c40",
+          "fx-seed",
+          "newsletter",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c41",
+      "first_name": "Mateo",
+      "last_name": "Juniperly",
+      "name": "Mateo Juniperly",
+      "email": "mateo.juniperly.c41@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c41"
+      ],
+      "custom": {
+        "fx_lead_score": 17,
+        "fx_renewal_date": "2027-01-05",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c41",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "17",
+          "FX Renewal Date": "2027-01-05",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c42",
+      "first_name": "Tariq",
+      "last_name": "Thistlewood",
+      "name": "Tariq Thistlewood",
+      "email": "tariq.thistlewood.c42@example.com",
+      "phone": "+12015550141",
+      "tags": [
+        "fx-seed",
+        "fx-c42"
+      ],
+      "custom": {
+        "fx_lead_score": 54,
+        "fx_renewal_date": "2027-01-14",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #0; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c42",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "54",
+          "FX Renewal Date": "2027-01-14",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #0; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c43",
+      "first_name": "Bram",
+      "last_name": "Larkspur",
+      "name": "Bram Larkspur",
+      "email": "bram.larkspur.c43@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c43"
+      ],
+      "custom": {
+        "fx_lead_score": 91,
+        "fx_renewal_date": "2027-01-23",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c43",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "91",
+          "FX Renewal Date": "2027-01-23",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c44",
+      "first_name": "Ines",
+      "last_name": "Brindlewick",
+      "name": "Ines Brindlewick",
+      "email": "ines.brindlewick.c44@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c44",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 28,
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c44",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "28",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c45",
+      "first_name": "Priya",
+      "last_name": "Nettlefield",
+      "name": "Priya Nettlefield",
+      "email": "priya.nettlefield.c45@example.com",
+      "phone": "+12015550144",
+      "tags": [
+        "fx-seed",
+        "fx-c45",
+        "newsletter",
+        "café-list"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-02-10",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #3; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c45",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-02-10",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #3; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c46",
+      "first_name": "Wes",
+      "last_name": "Dunmoor",
+      "name": "Wes Dunmoor",
+      "email": "rosa.dunmoor.c06@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c46"
+      ],
+      "custom": {
+        "fx_lead_score": 2,
+        "fx_renewal_date": "2027-02-19",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": "c06",
+      "unicode_name": false,
+      "expected": {
+        "outcome": "merged-duplicate",
+        "merged_into": "c06",
+        "note": "Same email as c06: one Macro contact; the contacts list gets one entry (add_entry once=true), so whichever of the two is written second keeps none of its values.",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c46",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "2",
+          "FX Renewal Date": "2027-02-19",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes",
+          "Tasks": "Done: fxt05 Duplicate-record task (due 2026-12-21). Lives on the duplicate of c06."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c47",
+      "first_name": "Elif",
+      "last_name": "Pebbleworth",
+      "name": "Elif Pebbleworth",
+      "email": "YUSUF.PEBBLEWORTH.C07@EXAMPLE.COM",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c47"
+      ],
+      "custom": {
+        "fx_lead_score": 39,
+        "fx_renewal_date": "2027-02-28",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": "c07",
+      "unicode_name": false,
+      "expected": {
+        "outcome": "merged-duplicate",
+        "merged_into": "c07",
+        "note": "Same email as c07: one Macro contact; the contacts list gets one entry (add_entry once=true), so whichever of the two is written second keeps none of its values.",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c47",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "39",
+          "FX Renewal Date": "2027-02-28",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c48",
+      "first_name": "Lena",
+      "last_name": "Glimmerton",
+      "name": "Lena Glimmerton",
+      "email": "gus.glimmerton.c08@example.org",
+      "phone": "+12015550147",
+      "tags": [
+        "fx-seed",
+        "fx-c48",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 76,
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #6; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": "c08",
+      "unicode_name": false,
+      "expected": {
+        "outcome": "merged-duplicate",
+        "merged_into": "c08",
+        "note": "Same email as c08: one Macro contact; the contacts list gets one entry (add_entry once=true), so whichever of the two is written second keeps none of its values.",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c48",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "76",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #6; prefers email, not calls"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c49",
+      "first_name": "Sven",
+      "last_name": "Rowanby",
+      "name": "Sven Rowanby",
+      "email": "sven.rowanby.c49@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c49"
+      ],
+      "custom": {
+        "fx_lead_score": 13,
+        "fx_renewal_date": "2027-03-18"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c49",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "13",
+          "FX Renewal Date": "2027-03-18"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c50",
+      "first_name": "Ada",
+      "last_name": "Inkwater",
+      "name": "Ada Inkwater",
+      "email": "ada.inkwater.c50@example.com",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c50",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-03-27",
+        "fx_loan_type": "HELOC",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c50",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-03-27",
+          "FX Loan Type": "HELOC",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c51",
+      "first_name": "Hana",
+      "last_name": "Marrowby",
+      "name": "Hana Marrowby",
+      "email": "hana.marrowby.c51@example.com",
+      "phone": "+12015550150",
+      "tags": [
+        "fx-seed",
+        "fx-c51"
+      ],
+      "custom": {
+        "fx_lead_score": 87,
+        "fx_renewal_date": "2027-04-05",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #2; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c51",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "87",
+          "FX Renewal Date": "2027-04-05",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #2; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c52",
+      "first_name": "Omar",
+      "last_name": "Kettleburn",
+      "name": "Omar Kettleburn",
+      "email": "omar.kettleburn.c52@example.org",
+      "phone": null,
+      "tags": [
+        "fx-seed",
+        "fx-c52",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 24,
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN"
+        },
+        "tags_set": [
+          "fx-c52",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "24",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c53",
+      "first_name": "Vera",
+      "last_name": "Ashcombe",
+      "name": "Vera Ashcombe",
+      "email": null,
+      "phone": "+12015550152",
+      "tags": [
+        "fx-seed",
+        "fx-c53"
+      ],
+      "custom": {
+        "fx_lead_score": 61,
+        "fx_renewal_date": "2027-04-23",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c53",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "61",
+          "FX Renewal Date": "2027-04-23",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c54",
+      "first_name": "Dario",
+      "last_name": "Mossgrave",
+      "name": "Dario Mossgrave",
+      "email": null,
+      "phone": "+12015550153",
+      "tags": [
+        "fx-seed",
+        "fx-c54",
+        "café-list"
+      ],
+      "custom": {
+        "fx_lead_score": 98,
+        "fx_renewal_date": "2027-05-02",
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #5; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "café-list",
+          "fx-c54",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "98",
+          "FX Renewal Date": "2027-05-02",
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #5; prefers email, not calls",
+          "Tasks": "Open: fxt06 Phone-only task (due 2026-12-26). Lives on a phone-only contact."
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c55",
+      "first_name": "Kaito",
+      "last_name": "Copperstone",
+      "name": "Kaito Copperstone",
+      "email": null,
+      "phone": "+12015550154",
+      "tags": [
+        "fx-seed",
+        "fx-c55",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_renewal_date": "2027-05-11",
+        "fx_loan_type": "Refinance"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c55",
+          "fx-seed",
+          "newsletter"
+        ],
+        "properties_when_all_chosen": {
+          "FX Renewal Date": "2027-05-11",
+          "FX Loan Type": "Refinance"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c56",
+      "first_name": "Rosa",
+      "last_name": "Oakhaven",
+      "name": "Rosa Oakhaven",
+      "email": null,
+      "phone": "+12015550155",
+      "tags": [
+        "fx-seed",
+        "fx-c56",
+        "open-house"
+      ],
+      "custom": {
+        "fx_lead_score": 72,
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": true,
+        "sms": true,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Yes",
+          "channels": "Email, SMS",
+          "desired": "Yes",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c56",
+          "fx-seed",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "72",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": []
+      }
+    },
+    {
+      "key": "c57",
+      "first_name": "Yusuf",
+      "last_name": "Fernhollow",
+      "name": "Yusuf Fernhollow",
+      "email": null,
+      "phone": "+12015550156",
+      "tags": [
+        "fx-seed",
+        "fx-c57"
+      ],
+      "custom": {
+        "fx_lead_score": 9,
+        "fx_renewal_date": "2027-05-29",
+        "fx_loan_type": "Purchase",
+        "fx_referral_note": "Referred by partner #1; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c57",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "9",
+          "FX Renewal Date": "2027-05-29",
+          "FX Loan Type": "Purchase",
+          "FX Referral Note": "Referred by partner #1; prefers email, not calls"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c58",
+      "first_name": "Gus",
+      "last_name": "Quarrystone",
+      "name": "Gus Quarrystone",
+      "email": null,
+      "phone": "+12015550157",
+      "tags": [
+        "fx-seed",
+        "fx-c58"
+      ],
+      "custom": {
+        "fx_lead_score": 46,
+        "fx_renewal_date": "2027-06-07",
+        "fx_loan_type": "Refinance",
+        "fx_newsletter": true
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c58",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "46",
+          "FX Renewal Date": "2027-06-07",
+          "FX Loan Type": "Refinance",
+          "FX Newsletter": "Yes"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c59",
+      "first_name": "Nora",
+      "last_name": "Hazelbrook",
+      "name": "Nora Hazelbrook",
+      "email": null,
+      "phone": "+12015550158",
+      "tags": [
+        "fx-seed",
+        "fx-c59"
+      ],
+      "custom": {
+        "fx_lead_score": 83,
+        "fx_renewal_date": "2027-06-16",
+        "fx_loan_type": "HELOC"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c59",
+          "fx-seed"
+        ],
+        "properties_when_all_chosen": {
+          "FX Lead Score": "83",
+          "FX Renewal Date": "2027-06-16",
+          "FX Loan Type": "HELOC"
+        },
+        "format_uncertain": [
+          "FX Renewal Date"
+        ]
+      }
+    },
+    {
+      "key": "c60",
+      "first_name": "Uma",
+      "last_name": "Quillfeather",
+      "name": "Uma Quillfeather",
+      "email": null,
+      "phone": "+12015550159",
+      "tags": [
+        "fx-seed",
+        "fx-c60",
+        "open-house",
+        "newsletter"
+      ],
+      "custom": {
+        "fx_loan_type": "Purchase",
+        "fx_newsletter": true,
+        "fx_referral_note": "Referred by partner #4; prefers email, not calls"
+      },
+      "dnd": {
+        "email": false,
+        "sms": false,
+        "all_channels_stated_inactive": false
+      },
+      "duplicate_of": null,
+      "unicode_name": false,
+      "expected": {
+        "outcome": "skipped-no-email",
+        "reason": "It has no email address; CRM contacts are kept by email.",
+        "gap": "GAP-GHL-PHONE-ONLY",
+        "desired_outcome": "imported",
+        "do_not_contact": {
+          "current": "Unknown",
+          "channels": null,
+          "desired": "No",
+          "gap": "GAP-GHL-DND-UNKNOWN",
+          "note": "Contact is refused, but record_do_not_contact runs first, so its phone's state is still recorded."
+        },
+        "tags_set": [
+          "fx-c60",
+          "fx-seed",
+          "newsletter",
+          "open-house"
+        ],
+        "properties_when_all_chosen": {
+          "FX Loan Type": "Purchase",
+          "FX Newsletter": "Yes",
+          "FX Referral Note": "Referred by partner #4; prefers email, not calls"
+        },
+        "format_uncertain": []
+      }
+    }
+  ],
+  "opportunities": [
+    {
+      "key": "o01",
+      "name": "FX Opp 01 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "New Lead",
+      "status": "open",
+      "monetary_value": 3187.25,
+      "contact": "c01",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_commission_pct": 0.75,
+        "fx_expected_close": "2027-02-11"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "hana.juniperly.c01@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "New Lead",
+        "revenue": "3187.25",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Commission Pct": "0.75",
+          "FX Expected Close": "2027-02-11"
+        }
+      }
+    },
+    {
+      "key": "o02",
+      "name": "FX Opp 02 Refi",
+      "pipeline": "p_refi",
+      "stage": "Quote Sent",
+      "status": "won",
+      "monetary_value": 5124.5,
+      "contact": "c02",
+      "custom": {
+        "fx_commission_pct": 1.0,
+        "fx_expected_close": "2027-02-22"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "omar.thistlewood.c02@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Quote Sent",
+        "revenue": "5124.5",
+        "status": "won",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "1.0",
+          "FX Expected Close": "2027-02-22"
+        }
+      }
+    },
+    {
+      "key": "o03",
+      "name": "FX Opp 03 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Contacted",
+      "status": "open",
+      "monetary_value": 7061.75,
+      "contact": "c03",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_expected_close": "2027-03-05"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "vera.larkspur.c03@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Contacted",
+        "revenue": "7061.75",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Expected Close": "2027-03-05"
+        }
+      }
+    },
+    {
+      "key": "o04",
+      "name": "FX Opp 04 Refi",
+      "pipeline": "p_refi",
+      "stage": "Locked",
+      "status": "lost",
+      "monetary_value": 8999.0,
+      "contact": "c04",
+      "custom": {
+        "fx_commission_pct": 1.5,
+        "fx_expected_close": "2027-03-16",
+        "fx_rush": true
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "dario.brindlewick.c04@example.org",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Locked",
+        "revenue": "8999",
+        "status": "lost",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "1.5",
+          "FX Expected Close": "2027-03-16",
+          "FX Rush": "Yes"
+        }
+      }
+    },
+    {
+      "key": "o05",
+      "name": "FX Opp 05 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Application",
+      "status": "open",
+      "monetary_value": 10936.25,
+      "contact": "c05",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_commission_pct": 0.5,
+        "fx_expected_close": "2027-03-27",
+        "fx_referral_partner": "Partner Désirée #5"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "kaito.nettlefield.c05@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Application",
+        "revenue": "10936.25",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Commission Pct": "0.5",
+          "FX Expected Close": "2027-03-27",
+          "FX Referral Partner": "Partner Désirée #5"
+        }
+      }
+    },
+    {
+      "key": "o06",
+      "name": "FX Opp 06 Refi",
+      "pipeline": "p_refi",
+      "stage": "Funded",
+      "status": "abandoned",
+      "monetary_value": 12873.5,
+      "contact": "c06",
+      "custom": {
+        "fx_expected_close": "2027-04-07"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "rosa.dunmoor.c06@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Funded",
+        "revenue": "12873.5",
+        "status": "abandoned",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Expected Close": "2027-04-07"
+        }
+      }
+    },
+    {
+      "key": "o07",
+      "name": "FX Opp 07 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Underwriting",
+      "status": "open",
+      "monetary_value": 14810.75,
+      "contact": "c07",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_commission_pct": 1.0,
+        "fx_expected_close": "2027-04-18"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "yusuf.pebbleworth.c07@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Underwriting",
+        "revenue": "14810.75",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Commission Pct": "1.0",
+          "FX Expected Close": "2027-04-18"
+        }
+      }
+    },
+    {
+      "key": "o08",
+      "name": "FX Opp 08 Refi",
+      "pipeline": "p_refi",
+      "stage": "Inquiry",
+      "status": "open",
+      "monetary_value": 16748.0,
+      "contact": "c08",
+      "custom": {
+        "fx_commission_pct": 1.25,
+        "fx_expected_close": "2027-04-29",
+        "fx_rush": true
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "gus.glimmerton.c08@example.org",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Inquiry",
+        "revenue": "16748",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "1.25",
+          "FX Expected Close": "2027-04-29",
+          "FX Rush": "Yes"
+        }
+      }
+    },
+    {
+      "key": "o09",
+      "name": "FX Opp 09 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Closed",
+      "status": "won",
+      "monetary_value": 18685.25,
+      "contact": "c09",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_expected_close": "2027-05-10"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "zoe.alvik.c09@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Closed",
+        "revenue": "18685.25",
+        "status": "won",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Expected Close": "2027-05-10"
+        }
+      }
+    },
+    {
+      "key": "o10",
+      "name": "FX Opp 10 Refi",
+      "pipeline": "p_refi",
+      "stage": "Quote Sent",
+      "status": "open",
+      "monetary_value": 20622.5,
+      "contact": "c10",
+      "custom": {
+        "fx_commission_pct": 0.5,
+        "fx_expected_close": "2027-05-21",
+        "fx_referral_partner": "Partner Désirée #10"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "jose.nandu.c10@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Quote Sent",
+        "revenue": "20622.5",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "0.5",
+          "FX Expected Close": "2027-05-21",
+          "FX Referral Partner": "Partner Désirée #10"
+        }
+      }
+    },
+    {
+      "key": "o11",
+      "name": "FX Opp 11 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "New Lead",
+      "status": "lost",
+      "monetary_value": 22559.75,
+      "contact": "c11",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_commission_pct": 0.75,
+        "fx_expected_close": "2027-06-01"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "lucja.zebrowska.c11@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "New Lead",
+        "revenue": "22559.75",
+        "status": "lost",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Commission Pct": "0.75",
+          "FX Expected Close": "2027-06-01"
+        }
+      }
+    },
+    {
+      "key": "o12",
+      "name": "FX Opp 12 Refi",
+      "pipeline": "p_refi",
+      "stage": "Locked",
+      "status": "open",
+      "monetary_value": 24497.0,
+      "contact": "c12",
+      "custom": {
+        "fx_expected_close": "2027-06-12",
+        "fx_rush": true
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "soren.overgard.c12@example.org",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Locked",
+        "revenue": "24497",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Expected Close": "2027-06-12",
+          "FX Rush": "Yes"
+        }
+      }
+    },
+    {
+      "key": "o13",
+      "name": "FX Opp 13 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Contacted",
+      "status": "abandoned",
+      "monetary_value": 26434.25,
+      "contact": "c13",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_commission_pct": 1.25,
+        "fx_expected_close": "2027-06-23"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "nguyen.thi-lan.c13@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Contacted",
+        "revenue": "26434.25",
+        "status": "abandoned",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Commission Pct": "1.25",
+          "FX Expected Close": "2027-06-23"
+        }
+      }
+    },
+    {
+      "key": "o14",
+      "name": "FX Opp 14 Refi",
+      "pipeline": "p_refi",
+      "stage": "Funded",
+      "status": "open",
+      "monetary_value": 28371.5,
+      "contact": "c14",
+      "custom": {
+        "fx_commission_pct": 1.5,
+        "fx_expected_close": "2027-07-04"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "x.x.c14@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Funded",
+        "revenue": "28371.5",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "1.5",
+          "FX Expected Close": "2027-07-04"
+        }
+      }
+    },
+    {
+      "key": "o15",
+      "name": "FX Opp 15 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Application",
+      "status": "open",
+      "monetary_value": 30308.75,
+      "contact": "c15",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_expected_close": "2027-07-15",
+        "fx_referral_partner": "Partner Désirée #15"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "farah.copperstone.c15@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Application",
+        "revenue": "30308.75",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Expected Close": "2027-07-15",
+          "FX Referral Partner": "Partner Désirée #15"
+        }
+      }
+    },
+    {
+      "key": "o16",
+      "name": "FX Opp 16 Refi",
+      "pipeline": "p_refi",
+      "stage": "Inquiry",
+      "status": "won",
+      "monetary_value": 32246.0,
+      "contact": "c16",
+      "custom": {
+        "fx_commission_pct": 0.75,
+        "fx_expected_close": "2027-07-26",
+        "fx_rush": true
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "x.x.c16@example.org",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Inquiry",
+        "revenue": "32246",
+        "status": "won",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "0.75",
+          "FX Expected Close": "2027-07-26",
+          "FX Rush": "Yes"
+        }
+      }
+    },
+    {
+      "key": "o17",
+      "name": "FX Opp 17 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Underwriting",
+      "status": "open",
+      "monetary_value": 34183.25,
+      "contact": "c17",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_commission_pct": 1.0,
+        "fx_expected_close": "2027-08-06"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "renee.d-arcy-lefevre.c17@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Underwriting",
+        "revenue": "34183.25",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Commission Pct": "1.0",
+          "FX Expected Close": "2027-08-06"
+        }
+      }
+    },
+    {
+      "key": "o18",
+      "name": "FX Opp 18 Refi",
+      "pipeline": "p_refi",
+      "stage": "Quote Sent",
+      "status": "lost",
+      "monetary_value": 36120.5,
+      "contact": "c18",
+      "custom": {
+        "fx_expected_close": "2027-08-17"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "bram.quarrystone.c18@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Quote Sent",
+        "revenue": "36120.5",
+        "status": "lost",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Expected Close": "2027-08-17"
+        }
+      }
+    },
+    {
+      "key": "o19",
+      "name": "FX Opp 19 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Closed",
+      "status": "open",
+      "monetary_value": 38057.75,
+      "contact": "c19",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_commission_pct": 1.5,
+        "fx_expected_close": "2027-08-28"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "ines.hazelbrook.c19@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Closed",
+        "revenue": "38057.75",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Commission Pct": "1.5",
+          "FX Expected Close": "2027-08-28"
+        }
+      }
+    },
+    {
+      "key": "o20",
+      "name": "FX Opp 20 Refi",
+      "pipeline": "p_refi",
+      "stage": "Locked",
+      "status": "abandoned",
+      "monetary_value": 39995.0,
+      "contact": "c20",
+      "custom": {
+        "fx_commission_pct": 0.5,
+        "fx_expected_close": "2027-09-08",
+        "fx_rush": true,
+        "fx_referral_partner": "Partner Désirée #20"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "priya.quillfeather.c20@example.org",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Locked",
+        "revenue": "39995",
+        "status": "abandoned",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "0.5",
+          "FX Expected Close": "2027-09-08",
+          "FX Rush": "Yes",
+          "FX Referral Partner": "Partner Désirée #20"
+        }
+      }
+    },
+    {
+      "key": "o21",
+      "name": "FX Opp 21 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "New Lead",
+      "status": "open",
+      "monetary_value": 41932.25,
+      "contact": "c21",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_expected_close": "2027-09-19"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "wes.juniperly.c21@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "New Lead",
+        "revenue": "41932.25",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Expected Close": "2027-09-19"
+        }
+      }
+    },
+    {
+      "key": "o22",
+      "name": "FX Opp 22 Refi",
+      "pipeline": "p_refi",
+      "stage": "Funded",
+      "status": "open",
+      "monetary_value": 43869.5,
+      "contact": "c22",
+      "custom": {
+        "fx_commission_pct": 1.0,
+        "fx_expected_close": "2027-09-30"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "elif.thistlewood.c22@example.com",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Funded",
+        "revenue": "43869.5",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Commission Pct": "1.0",
+          "FX Expected Close": "2027-09-30"
+        }
+      }
+    },
+    {
+      "key": "o23",
+      "name": "FX Opp 23 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Contacted",
+      "status": "won",
+      "monetary_value": 45806.75,
+      "contact": "c46",
+      "custom": {
+        "fx_deal_region": "West",
+        "fx_commission_pct": 1.25,
+        "fx_expected_close": "2027-10-11"
+      },
+      "expected": {
+        "outcome": "imported",
+        "record_email": "rosa.dunmoor.c06@example.com",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Contacted",
+        "revenue": "45806.75",
+        "status": "won",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "West",
+          "FX Commission Pct": "1.25",
+          "FX Expected Close": "2027-10-11"
+        }
+      }
+    },
+    {
+      "key": "o24",
+      "name": "FX Opp 24 Refi",
+      "pipeline": "p_refi",
+      "stage": "Inquiry",
+      "status": "open",
+      "monetary_value": 47744.0,
+      "contact": "c53",
+      "custom": {
+        "fx_expected_close": "2027-10-22",
+        "fx_rush": true
+      },
+      "expected": {
+        "outcome": "refused",
+        "reason": "None of its companies or contacts is in the CRM, so it has no company to track it on.",
+        "note": "Its contact is phone-only, so the deal has no record to hang on.",
+        "pipeline": "FX Refi Pipeline",
+        "stage": "Inquiry",
+        "revenue": "47744",
+        "status": "open",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Expected Close": "2027-10-22",
+          "FX Rush": "Yes"
+        }
+      }
+    },
+    {
+      "key": "o25",
+      "name": "FX Opp 25 Purchase",
+      "pipeline": "p_purchase",
+      "stage": "Application",
+      "status": "lost",
+      "monetary_value": 1681.25,
+      "contact": "c54",
+      "custom": {
+        "fx_deal_region": "South",
+        "fx_commission_pct": 0.5,
+        "fx_expected_close": "2027-11-02",
+        "fx_referral_partner": "Partner Désirée #25"
+      },
+      "expected": {
+        "outcome": "refused",
+        "reason": "None of its companies or contacts is in the CRM, so it has no company to track it on.",
+        "note": "Its contact is phone-only, so the deal has no record to hang on.",
+        "pipeline": "FX Purchase Pipeline",
+        "stage": "Application",
+        "revenue": "1681.25",
+        "status": "lost",
+        "custom_current": {},
+        "gap": "GAP-GHL-OPP-CF",
+        "custom_desired": {
+          "FX Deal Region": "South",
+          "FX Commission Pct": "0.5",
+          "FX Expected Close": "2027-11-02",
+          "FX Referral Partner": "Partner Désirée #25"
+        }
+      }
+    }
+  ],
+  "notes": [
+    {
+      "key": "n01",
+      "contact": "c01",
+      "body": "fxn01 Synthetic note 1 for c01: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn01 Synthetic note 1 for c01: discussed timeline, no real data.' in the Notes field of c01's contacts-list entry"
+      }
+    },
+    {
+      "key": "n02",
+      "contact": "c02",
+      "body": "fxn02 Synthetic note 2 for c02: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn02 Synthetic note 2 for c02: discussed timeline, no real data.' in the Notes field of c02's contacts-list entry"
+      }
+    },
+    {
+      "key": "n03",
+      "contact": "c03",
+      "body": "fxn03 Synthetic note 3 for c03: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn03 Synthetic note 3 for c03: discussed timeline, no real data.' in the Notes field of c03's contacts-list entry"
+      }
+    },
+    {
+      "key": "n04",
+      "contact": "c04",
+      "body": "fxn04 Synthetic note 4 for c04: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn04 Synthetic note 4 for c04: discussed timeline, no real data.' in the Notes field of c04's contacts-list entry"
+      }
+    },
+    {
+      "key": "n05",
+      "contact": "c05",
+      "body": "fxn05 Synthetic note 5 for c05: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn05 Synthetic note 5 for c05: discussed timeline, no real data.' in the Notes field of c05's contacts-list entry"
+      }
+    },
+    {
+      "key": "n06",
+      "contact": "c06",
+      "body": "fxn06 Synthetic note 6 for c06: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn06 Synthetic note 6 for c06: discussed timeline, no real data.' in the Notes field of c06's contacts-list entry"
+      }
+    },
+    {
+      "key": "n07",
+      "contact": "c07",
+      "body": "fxn07 Synthetic note 7 for c07: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn07 Synthetic note 7 for c07: discussed timeline, no real data.' in the Notes field of c07's contacts-list entry"
+      }
+    },
+    {
+      "key": "n08",
+      "contact": "c08",
+      "body": "fxn08 Synthetic note 8 for c08: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn08 Synthetic note 8 for c08: discussed timeline, no real data.' in the Notes field of c08's contacts-list entry"
+      }
+    },
+    {
+      "key": "n09",
+      "contact": "c53",
+      "body": "fxn09 Synthetic note 9 for c53: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn09 Synthetic note 9 for c53: discussed timeline, no real data.' in the Notes field of c53's contacts-list entry"
+      }
+    },
+    {
+      "key": "n10",
+      "contact": "c46",
+      "body": "fxn10 Synthetic note 10 for c46: discussed timeline, no real data.",
+      "expected": {
+        "outcome": "not-imported",
+        "gap": "GAP-GHL-NOTES",
+        "desired": "Line '<date added>: fxn10 Synthetic note 10 for c46: discussed timeline, no real data.' in the Notes field of c46's contacts-list entry"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "key": "t01",
+      "contact": "c01",
+      "title": "fxt01 Call back about rate lock",
+      "body": "Ask about float-down.",
+      "due_date": "2026-12-02",
+      "completed": false,
+      "expected": {
+        "outcome": "imported-as-text",
+        "where": "Tasks field of c01's entry in 'GoHighLevel contacts'",
+        "line": "Open: fxt01 Call back about rate lock (due 2026-12-02). Ask about float-down.",
+        "requires": "includeNotesAndTasks=true on the plan"
+      }
+    },
+    {
+      "key": "t02",
+      "contact": "c02",
+      "title": "fxt02 Send disclosure packet",
+      "body": "Use the 2027 template.",
+      "due_date": "2026-12-06",
+      "completed": true,
+      "expected": {
+        "outcome": "imported-as-text",
+        "where": "Tasks field of c02's entry in 'GoHighLevel contacts'",
+        "line": "Done: fxt02 Send disclosure packet (due 2026-12-06). Use the 2027 template.",
+        "requires": "includeNotesAndTasks=true on the plan"
+      }
+    },
+    {
+      "key": "t03",
+      "contact": "c03",
+      "title": "fxt03 Collect pay stubs",
+      "body": "Two most recent.",
+      "due_date": "2026-12-10",
+      "completed": false,
+      "expected": {
+        "outcome": "imported-as-text",
+        "where": "Tasks field of c03's entry in 'GoHighLevel contacts'",
+        "line": "Open: fxt03 Collect pay stubs (due 2026-12-10). Two most recent.",
+        "requires": "includeNotesAndTasks=true on the plan"
+      }
+    },
+    {
+      "key": "t04",
+      "contact": "c10",
+      "title": "fxt04 Schedule appraisal",
+      "body": "Prefers mornings; ask for ñ spelling check.",
+      "due_date": "2026-12-15",
+      "completed": false,
+      "expected": {
+        "outcome": "imported-as-text",
+        "where": "Tasks field of c10's entry in 'GoHighLevel contacts'",
+        "line": "Open: fxt04 Schedule appraisal (due 2026-12-15). Prefers mornings; ask for ñ spelling check.",
+        "requires": "includeNotesAndTasks=true on the plan"
+      }
+    },
+    {
+      "key": "t05",
+      "contact": "c46",
+      "title": "fxt05 Duplicate-record task",
+      "body": "Lives on the duplicate of c06.",
+      "due_date": "2026-12-21",
+      "completed": true,
+      "expected": {
+        "outcome": "undetermined",
+        "note": "On a duplicate: visible only if this record is written first."
+      }
+    },
+    {
+      "key": "t06",
+      "contact": "c54",
+      "title": "fxt06 Phone-only task",
+      "body": "Lives on a phone-only contact.",
+      "due_date": "2026-12-26",
+      "completed": false,
+      "expected": {
+        "outcome": "lost-with-contact",
+        "note": "Its contact is refused (no email)."
+      }
+    }
+  ],
+  "samples": [
+    "c09",
+    "c10",
+    "c11"
+  ],
+  "expected_counts": {
+    "source_contacts": 60,
+    "source_contacts_if_duplicates_refused": 57,
+    "source_opportunities": 25,
+    "source_pipelines": 2,
+    "plan_contacts": 60,
+    "plan_companies": 0,
+    "plan_deals": 25,
+    "plan_pipelines": 3,
+    "plan_pipelines_note": "2 deal pipelines + the 'GoHighLevel contacts' list; no companies list because businesses are not read.",
+    "contacts_failed_no_email": 8,
+    "macro_contacts_distinct_emails": 49,
+    "contacts_list_entries": 49,
+    "macro_companies_by_domain": [
+      "example.com",
+      "example.org"
+    ],
+    "deals_imported": 23,
+    "deals_refused": 2,
+    "deals_by_pipeline": {
+      "FX Purchase Pipeline": {
+        "deals": 12,
+        "per_stage": {
+          "New Lead": 3,
+          "Contacted": 3,
+          "Application": 2,
+          "Underwriting": 2,
+          "Closed": 2
+        },
+        "revenue_total": "293964"
+      },
+      "FX Refi Pipeline": {
+        "deals": 11,
+        "per_stage": {
+          "Inquiry": 2,
+          "Quote Sent": 3,
+          "Locked": 3,
+          "Funded": 3
+        },
+        "revenue_total": "269467"
+      }
+    },
+    "dnd_yes": 5,
+    "dnd_no": 1,
+    "dnd_unknown": 54,
+    "notes_in_source": 10,
+    "notes_imported_current": 0,
+    "tasks_in_source": 6,
+    "tasks_visible_current": 4
+  }
+}

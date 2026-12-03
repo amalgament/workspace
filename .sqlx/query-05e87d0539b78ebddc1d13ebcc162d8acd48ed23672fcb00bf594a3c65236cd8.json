@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE amalgament_agent_action_day SET free_used = free_used + $3\n                WHERE platform_org_id = $1 AND day = $2\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05e87d0539b78ebddc1d13ebcc162d8acd48ed23672fcb00bf594a3c65236cd8"
+}

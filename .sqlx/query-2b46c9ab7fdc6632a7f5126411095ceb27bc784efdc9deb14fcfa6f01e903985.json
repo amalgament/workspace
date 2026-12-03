@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE custom_connections\n             SET token_url = $3, token_host = $4,\n                 access_confirmed = access_confirmed AND token_host IS NOT DISTINCT FROM $4,\n                 secrets = CASE WHEN token_host IS NOT DISTINCT FROM $4 THEN secrets END,\n                 secret_version = CASE WHEN token_host IS NOT DISTINCT FROM $4\n                                       THEN secret_version ELSE secret_version + 1 END,\n                 updated_at = now()\n             WHERE id = $1 AND team_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2b46c9ab7fdc6632a7f5126411095ceb27bc784efdc9deb14fcfa6f01e903985"
+}

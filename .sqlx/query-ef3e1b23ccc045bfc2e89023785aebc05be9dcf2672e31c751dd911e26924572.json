@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 1 AS \"one!\" FROM amalgament_user_link WHERE lower(macro_user_id) = lower($1)\n                   UNION ALL SELECT 1 FROM amalgament_staff_seat WHERE lower(macro_user_id) = lower($1)\n                   LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "one!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ef3e1b23ccc045bfc2e89023785aebc05be9dcf2672e31c751dd911e26924572"
+}

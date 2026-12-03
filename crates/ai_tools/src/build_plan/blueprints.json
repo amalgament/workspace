@@ -1,0 +1,316 @@
+[
+  {
+    "id": "client_onboarding",
+    "name": "Client onboarding",
+    "description": "Track each new client from intake to done, with an intake form, a board of every client by stage, a dashboard, and a Monday email about overdue ones.",
+    "prompt": "Track client onboarding with an intake form, email me overdue ones every Monday, and show a dashboard.",
+    "plan": {
+      "title": "Client onboarding",
+      "summary": "A clients database fed by an intake form, a board to move each client through its stages, a dashboard of where every client stands, and a Monday email listing overdue onboardings.",
+      "items": [
+        {
+          "kind": "database",
+          "key": "clients",
+          "name": "Client onboarding",
+          "table": "Clients",
+          "columns": [
+            { "name": "Client", "type": "text" },
+            { "name": "Contact email", "type": "text" },
+            { "name": "Stage", "type": "select", "options": ["Intake", "Kickoff", "Setup", "Live"] },
+            { "name": "Start date", "type": "date" },
+            { "name": "Due date", "type": "date" },
+            { "name": "Owner", "type": "person" },
+            { "name": "Notes", "type": "text" }
+          ]
+        },
+        {
+          "kind": "form",
+          "key": "intake",
+          "name": "Client intake",
+          "database": "clients",
+          "description": "Tell us about your business so we can get you set up.",
+          "questions": [
+            { "column": "Client", "required": true, "help": "Your business name." },
+            { "column": "Contact email", "required": true },
+            { "column": "Start date" },
+            { "column": "Notes", "help": "Anything we should know before kickoff." }
+          ]
+        },
+        {
+          "kind": "dashboard",
+          "key": "overview",
+          "name": "Onboarding overview",
+          "shareWithTeam": true,
+          "widgets": [
+            { "title": "Clients in onboarding", "display": "number", "database": "clients", "query": { "kind": "count" }, "filters": [{ "column": "Stage", "is": ["Intake", "Kickoff", "Setup"] }] },
+            { "title": "Clients by stage", "display": "bar", "database": "clients", "query": { "kind": "group_by", "column": "Stage" } },
+            { "title": "New this week", "display": "number", "database": "clients", "query": { "kind": "count" }, "createdWithinDays": 7 },
+            { "title": "Recently updated", "display": "list", "database": "clients", "query": { "kind": "list", "limit": 10 } }
+          ]
+        },
+        {
+          "kind": "routine",
+          "key": "overdue",
+          "name": "Overdue onboarding email",
+          "schedule": { "type": "cron", "expression": "0 0 9 * * Mon", "timezone": "America/New_York" },
+          "reads": ["clients"],
+          "instructions": "Find clients whose Due date has passed and whose Stage is not Live. Email me a short list with each client's name, stage, due date and owner. If none are overdue, say so in one line."
+        },
+        {
+          "kind": "app_page",
+          "key": "intake_board",
+          "name": "Intake board",
+          "description": "Every client as a card in its stage. Add a client or move one to the next stage.",
+          "databases": ["clients"],
+          "boardBy": "Stage"
+        }
+      ]
+    }
+  },
+  {
+    "id": "sales_pipeline",
+    "name": "Sales pipeline review",
+    "description": "Keep deals in one place, see the pipeline by stage and value, and get a Friday summary of what moved.",
+    "prompt": "Track my sales deals by stage and value, show a pipeline dashboard, and send me a Friday summary of what moved.",
+    "plan": {
+      "title": "Sales pipeline review",
+      "summary": "A deals database, a pipeline dashboard with counts and value by stage, and a Friday summary of deals that changed this week.",
+      "items": [
+        {
+          "kind": "database",
+          "key": "deals",
+          "name": "Sales pipeline",
+          "table": "Deals",
+          "columns": [
+            { "name": "Deal", "type": "text" },
+            { "name": "Company", "type": "text" },
+            { "name": "Stage", "type": "select", "options": ["Lead", "Qualified", "Proposal", "Won", "Lost"] },
+            { "name": "Value", "type": "number" },
+            { "name": "Close date", "type": "date" },
+            { "name": "Owner", "type": "person" }
+          ]
+        },
+        {
+          "kind": "dashboard",
+          "key": "pipeline",
+          "name": "Pipeline",
+          "shareWithTeam": true,
+          "widgets": [
+            { "title": "Open pipeline value", "display": "number", "database": "deals", "query": { "kind": "sum", "column": "Value" }, "filters": [{ "column": "Stage", "is": ["Lead", "Qualified", "Proposal"] }] },
+            { "title": "Deals by stage", "display": "bar", "database": "deals", "query": { "kind": "group_by", "column": "Stage" } },
+            { "title": "Deals by owner", "display": "table", "database": "deals", "query": { "kind": "group_by", "column": "Owner" } },
+            { "title": "Won this month", "display": "number", "database": "deals", "query": { "kind": "count" }, "filters": [{ "column": "Stage", "is": ["Won"] }], "updatedWithinDays": 30 }
+          ]
+        },
+        {
+          "kind": "routine",
+          "key": "weekly_review",
+          "name": "Friday pipeline summary",
+          "schedule": { "type": "cron", "expression": "0 0 16 * * Fri", "timezone": "America/New_York" },
+          "reads": ["deals"],
+          "instructions": "Summarize the deals that changed this week: new deals, stage moves, and deals won or lost, with their values. Then list open deals whose Close date has passed. Send the summary to me."
+        }
+      ]
+    }
+  },
+  {
+    "id": "weekly_team_report",
+    "name": "Weekly team report",
+    "description": "Collect a short weekly update from each person and get one summary every Monday.",
+    "prompt": "Collect a weekly update from my team with a form and send me a summary every Monday morning.",
+    "plan": {
+      "title": "Weekly team report",
+      "summary": "A weekly update form that fills an updates database, a dashboard of this week's updates, and a Monday summary of wins and blockers.",
+      "items": [
+        {
+          "kind": "database",
+          "key": "updates",
+          "name": "Weekly updates",
+          "table": "Updates",
+          "columns": [
+            { "name": "Update", "type": "text" },
+            { "name": "Week of", "type": "date" },
+            { "name": "Wins", "type": "text" },
+            { "name": "Blockers", "type": "text" },
+            { "name": "Next week", "type": "text" },
+            { "name": "Mood", "type": "select", "options": ["Great", "Okay", "Stretched"] }
+          ]
+        },
+        {
+          "kind": "form",
+          "key": "update_form",
+          "name": "Weekly update",
+          "database": "updates",
+          "description": "Five minutes: what went well, what is in the way, and what is next.",
+          "questions": [
+            { "column": "Update", "required": true, "help": "Your name and a one-line headline." },
+            { "column": "Week of", "required": true },
+            { "column": "Wins" },
+            { "column": "Blockers" },
+            { "column": "Next week" },
+            { "column": "Mood" }
+          ]
+        },
+        {
+          "kind": "dashboard",
+          "key": "team_view",
+          "name": "Team this week",
+          "shareWithTeam": true,
+          "widgets": [
+            { "title": "Updates this week", "display": "number", "database": "updates", "query": { "kind": "count" }, "createdWithinDays": 7 },
+            { "title": "Mood", "display": "bar", "database": "updates", "query": { "kind": "group_by", "column": "Mood" }, "createdWithinDays": 7 },
+            { "title": "Latest updates", "display": "list", "database": "updates", "query": { "kind": "list", "limit": 20 } }
+          ]
+        },
+        {
+          "kind": "routine",
+          "key": "monday_summary",
+          "name": "Monday team summary",
+          "schedule": { "type": "cron", "expression": "0 0 8 * * Mon", "timezone": "America/New_York" },
+          "reads": ["updates"],
+          "instructions": "Read last week's updates. Send me a short summary: the main wins, every blocker with who raised it, and anyone who did not send an update."
+        }
+      ]
+    }
+  },
+  {
+    "id": "support_intake",
+    "name": "Support request intake",
+    "description": "Take support requests through a form, see what is open by priority, and get a morning list of urgent ones.",
+    "prompt": "Take support requests through a form, show open requests by priority on a dashboard, and tell me about urgent ones every morning.",
+    "plan": {
+      "title": "Support request intake",
+      "summary": "A request form that fills a support database, a dashboard of open requests by status and priority, and a weekday morning list of urgent requests.",
+      "items": [
+        {
+          "kind": "database",
+          "key": "requests",
+          "name": "Support requests",
+          "table": "Requests",
+          "columns": [
+            { "name": "Request", "type": "text" },
+            { "name": "Requester email", "type": "text" },
+            { "name": "Details", "type": "text" },
+            { "name": "Priority", "type": "select", "options": ["Urgent", "High", "Normal", "Low"] },
+            { "name": "Status", "type": "select", "options": ["New", "In progress", "Waiting", "Resolved"] },
+            { "name": "Assignee", "type": "person" }
+          ]
+        },
+        {
+          "kind": "form",
+          "key": "request_form",
+          "name": "Request support",
+          "database": "requests",
+          "description": "Tell us what you need and how urgent it is.",
+          "questions": [
+            { "column": "Request", "required": true, "help": "A short summary." },
+            { "column": "Requester email", "required": true },
+            { "column": "Details" },
+            { "column": "Priority", "required": true }
+          ]
+        },
+        {
+          "kind": "dashboard",
+          "key": "support_board",
+          "name": "Support overview",
+          "shareWithTeam": true,
+          "widgets": [
+            { "title": "Open requests", "display": "number", "database": "requests", "query": { "kind": "count" }, "filters": [{ "column": "Status", "is": ["New", "In progress", "Waiting"] }] },
+            { "title": "Open by priority", "display": "bar", "database": "requests", "query": { "kind": "group_by", "column": "Priority" }, "filters": [{ "column": "Status", "is": ["New", "In progress", "Waiting"] }] },
+            { "title": "By status", "display": "table", "database": "requests", "query": { "kind": "group_by", "column": "Status" } },
+            { "title": "Newest requests", "display": "list", "database": "requests", "query": { "kind": "list", "limit": 10 } }
+          ]
+        },
+        {
+          "kind": "routine",
+          "key": "urgent_digest",
+          "name": "Morning urgent requests",
+          "schedule": { "type": "cron", "expression": "0 30 8 * * Mon-Fri", "timezone": "America/New_York" },
+          "reads": ["requests"],
+          "instructions": "List requests whose Priority is Urgent or High and whose Status is not Resolved, oldest first, with who they are assigned to. Send the list to me. If there are none, say so in one line."
+        },
+        {
+          "kind": "app_page",
+          "key": "request_board",
+          "name": "Request board",
+          "description": "Every request as a card in its status. Log a request or move one along.",
+          "databases": ["requests"],
+          "boardBy": "Status"
+        }
+      ]
+    }
+  },
+  {
+    "id": "inventory_orders",
+    "name": "Inventory and orders",
+    "description": "Track stock and orders, see what is low and what is waiting to ship, and get a daily low-stock check.",
+    "prompt": "Track my inventory and orders, show what is low on stock and what still needs to ship, and check stock every morning.",
+    "plan": {
+      "title": "Inventory and orders",
+      "summary": "An items database for stock, an orders database fed by an order form, a dashboard of low stock and open orders, and a morning stock check.",
+      "items": [
+        {
+          "kind": "database",
+          "key": "items",
+          "name": "Inventory",
+          "table": "Items",
+          "columns": [
+            { "name": "Item", "type": "text" },
+            { "name": "SKU", "type": "text" },
+            { "name": "In stock", "type": "number" },
+            { "name": "Reorder at", "type": "number" },
+            { "name": "Stock level", "type": "select", "options": ["Plenty", "Low", "Out"] },
+            { "name": "Supplier", "type": "text" }
+          ]
+        },
+        {
+          "kind": "database",
+          "key": "orders",
+          "name": "Orders",
+          "table": "Orders",
+          "columns": [
+            { "name": "Order", "type": "text" },
+            { "name": "Customer email", "type": "text" },
+            { "name": "Items ordered", "type": "text" },
+            { "name": "Total", "type": "number" },
+            { "name": "Status", "type": "select", "options": ["New", "Packing", "Shipped", "Delivered", "Cancelled"] },
+            { "name": "Order date", "type": "date" }
+          ]
+        },
+        {
+          "kind": "form",
+          "key": "order_form",
+          "name": "Place an order",
+          "database": "orders",
+          "description": "Order from us and we will confirm by email.",
+          "questions": [
+            { "column": "Order", "required": true, "help": "Your name or company." },
+            { "column": "Customer email", "required": true },
+            { "column": "Items ordered", "required": true, "help": "What you need and how many." }
+          ]
+        },
+        {
+          "kind": "dashboard",
+          "key": "operations",
+          "name": "Stock and orders",
+          "shareWithTeam": true,
+          "widgets": [
+            { "title": "Items low or out", "display": "number", "database": "items", "query": { "kind": "count" }, "filters": [{ "column": "Stock level", "is": ["Low", "Out"] }] },
+            { "title": "Stock levels", "display": "bar", "database": "items", "query": { "kind": "group_by", "column": "Stock level" } },
+            { "title": "Orders to ship", "display": "number", "database": "orders", "query": { "kind": "count" }, "filters": [{ "column": "Status", "is": ["New", "Packing"] }] },
+            { "title": "Orders by status", "display": "table", "database": "orders", "query": { "kind": "group_by", "column": "Status" } },
+            { "title": "Sales this month", "display": "number", "database": "orders", "query": { "kind": "sum", "column": "Total" }, "createdWithinDays": 30 }
+          ]
+        },
+        {
+          "kind": "routine",
+          "key": "stock_check",
+          "name": "Morning stock check",
+          "schedule": { "type": "cron", "expression": "0 0 7 * * Mon-Fri", "timezone": "America/New_York" },
+          "reads": ["items", "orders"],
+          "instructions": "Find items whose In stock is at or below Reorder at and set their Stock level to Low, or Out when In stock is 0. Then send me the list of items to reorder with their supplier, and how many orders are still New or Packing."
+        }
+      ]
+    }
+  }
+]

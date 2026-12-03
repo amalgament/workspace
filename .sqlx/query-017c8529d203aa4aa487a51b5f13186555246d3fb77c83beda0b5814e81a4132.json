@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE connection_share_uses SET outcome = $2 WHERE id = $1 AND outcome = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "017c8529d203aa4aa487a51b5f13186555246d3fb77c83beda0b5814e81a4132"
+}

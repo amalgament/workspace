@@ -1,0 +1,19 @@
+[package]
+name = "treg_client"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+macro_env_var = { path = "../macro_env_var" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio.workspace = true
+wiremock.workspace = true
+

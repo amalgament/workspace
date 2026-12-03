@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_webhook_deliveries\n             (id, webhook_id, worker_id, team_id, content_type, size_bytes, body_sha256,\n              idempotency_key, key_source, claims_key, sealed_payload, outcome,\n              run_id, next_attempt_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,\n                 CASE WHEN $14 THEN now() END)\n         ON CONFLICT (webhook_id, idempotency_key) WHERE claims_key DO NOTHING\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int4",
+        "Bytea",
+        "Text",
+        "Text",
+        "Bool",
+        "Bytea",
+        "Text",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "586237b02811b246444be5d30cba776b617f68c47db1187373eed17c0ea81d4d"
+}

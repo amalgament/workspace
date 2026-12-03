@@ -1,0 +1,97 @@
+# The sandbox egress site: how a sandboxed coding agent outside this host
+# reaches the workspace's MCP servers and its one git repository, through the
+# harness's egress listener (agent_harness_service, port 8102).
+#
+# Off unless settings `egress_host` is set. Then compose.egress.yml mounts this
+# file at /etc/caddy/sites/, where the Caddyfile imports it, and publishes the
+# edge's port 8443 on the dedicated egress address only (host port 443). The
+# app and login sites stay on the host's own address. Nothing else listens on
+# the egress address, so a sandbox whose allow list holds that one address
+# reaches this site and nothing else, whatever name it sends.
+#
+# The egress listener authenticates every route served here with the session
+# egress token; this site adds no trust:
+#   - only the egress paths are routed; everything else is 404 here, so the
+#     listener's /health, its /agent-harness-egress/* second mount (the
+#     metered model route included) and the unmetered model gateway
+#     (/anthropic/*, /brain/anthropic/*) are not served;
+#   - every internal header is removed, the same six as the app site, plus
+#     the agent teammate key header (agent_egress strips it too);
+#   - no client address reaches the listener: the forwarding headers are
+#     removed, both those the client sent and those the proxy would add.
+# docs/amalgament-sandbox-egress.md is the operator path.
+https://{$AMALGAMENT_EGRESS_SITE}:8443 {
+	# Certificates by TLS-ALPN only: the egress address publishes no port 80.
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+
+	request_header -x-internal-auth-key
+	request_header -x-document-storage-service-auth-key
+	request_header -x-internal-macro-user-id
+	request_header -x-internal-macro-organization-id
+	request_header -x-internal-fusionauth-user-id
+	request_header -x-document-storage-service-user-id
+	request_header -x-macro-user-api-key
+	# Forwarding and client-address headers, whatever the client sent: the
+	# whole X-Forwarded-* family (a suffix wildcard, which Caddy's header
+	# deletion accepts) and every common client-IP alias.
+	request_header -forwarded
+	request_header -x-forwarded-*
+	request_header -x-forwarded-for
+	request_header -x-forwarded-host
+	request_header -x-forwarded-proto
+	request_header -x-real-ip
+	request_header -via
+	request_header -x-client-ip
+	request_header -x-cluster-client-ip
+	request_header -true-client-ip
+	request_header -cf-connecting-ip
+	request_header -cf-connecting-ipv6
+	request_header -fastly-client-ip
+	request_header -x-original-forwarded-for
+	request_header -x-proxyuser-ip
+
+	# Both routed matchers also refuse a raw request path (before any `?`)
+	# holding "..", "//", or a percent-encoded slash, dot or backslash (%2f,
+	# %2e, %5c, any case). Caddy's path matcher cleans and decodes the path to
+	# match it, but the proxy forwards the raw path, so without this a raw
+	# /anthropic/v1/x/../../../mcp/foo would match /mcp/* here and reach the
+	# listener as written. Such a request falls through to the 404 below.
+	#
+	# crates/agent_egress/src/inbound/axum_router.rs (connected app, custom
+	# server, Macro, preview, git) and the harness's session tools
+	# (services/agent_harness_service/src/internal_mcp.rs, /mcp/internal).
+	@egress {
+		path /mcp/* /mcp-custom/* /mcp-macro /mcp-preview /git/*
+		not vars_regexp {http.request.uri} `^[^?]*(\.\.|//|%(?i:2f|2e|5c))`
+	}
+	# The metered model route, POST only. The listener mounts it only while
+	# SANDBOX_MODEL_PROXY_ENABLED is on; off it answers as an unknown path.
+	@model {
+		method POST
+		path /model/v1/messages
+		not vars_regexp {http.request.uri} `^[^?]*(\.\.|//|%(?i:2f|2e|5c))`
+	}
+	handle @model {
+		reverse_proxy agent-harness-service:8102 {
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			header_up -Via
+		}
+	}
+	handle @egress {
+		reverse_proxy agent-harness-service:8102 {
+			header_up -X-Forwarded-For
+			header_up -X-Forwarded-Host
+			header_up -X-Forwarded-Proto
+			header_up -Via
+		}
+	}
+	handle {
+		respond 404
+	}
+}

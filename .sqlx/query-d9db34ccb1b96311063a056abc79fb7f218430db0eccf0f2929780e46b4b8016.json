@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT model, COUNT(*) AS \"calls!\"\n            FROM ai_usage\n            WHERE count_usage = TRUE\n              AND amalgament_charge_batch_id IS NULL\n              AND total IS NULL\n              AND (input_tokens + output_tokens + cache_read_input_tokens\n                       + cache_write_input_tokens > 0\n                   OR COALESCE(audio_seconds, 0) > 0\n                   OR COALESCE(provider_credits, 0) > 0)\n            GROUP BY model\n            ORDER BY COUNT(*) DESC, model\n            LIMIT 50\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "model",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "calls!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "d9db34ccb1b96311063a056abc79fb7f218430db0eccf0f2929780e46b4b8016"
+}

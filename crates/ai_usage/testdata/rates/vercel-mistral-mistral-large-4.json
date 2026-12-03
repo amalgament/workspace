@@ -1,0 +1,19 @@
+{
+  "version": "01a1dbd6-4810-745f-8a53-8e9d95f17650",
+  "provider": "vercel",
+  "model": "mistral/mistral-large-4",
+  "effectiveAt": "2026-11-14T00:00:00Z",
+  "validUntil": "2027-02-14T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models",
+  "verifiedAt": "2026-11-14T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 700000,
+    "outputPicoUsdPerToken": 2100000,
+    "cacheReadPicoUsdPerToken": 70000,
+    "cacheWritePicoUsdPerToken": 700000,
+    "reasoningPicoUsdPerToken": 2100000
+  }
+}

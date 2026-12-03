@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_ai_charge_batch\n            SET last_attempt_at = NOW(),\n                failed_attempts = failed_attempts + CASE WHEN $2 THEN 1 ELSE 0 END\n            WHERE id = $1 AND charged_at IS NULL\n            RETURNING failed_attempts, platform_org_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "failed_attempts",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "cd19a5f00e79e6be3f7c07910338f9cb132d4139d1e579ceaffe15c88438f9c6"
+}

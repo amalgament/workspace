@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ce.email FROM crm_contact_emails ce\n         JOIN crm_contacts ct ON ct.id = ce.contact_id\n         WHERE ce.email = ANY($3) AND ct.team_id = $1 AND ct.id <> $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "email",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c360c415cfc72df5d16d16da98b2867b6d703de4b0aa164e1a7a7673ca734a7f"
+}

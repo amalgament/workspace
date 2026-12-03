@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sandbox_time_slice\n               (slice_id, run_id, ordinal, minutes, organization_id, reservation_id,\n                amount_minor, max_provider_cost_micros, staff_platform_user_id, staff_day, armed)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Int8",
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Uuid",
+        "Date",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81024b5bfb2379a9ad3deeb1cd80a78cee4dac7984f638e641642ea097ee82b8"
+}

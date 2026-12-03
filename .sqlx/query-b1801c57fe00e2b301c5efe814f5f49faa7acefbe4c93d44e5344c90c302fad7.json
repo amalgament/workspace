@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_agent_action_day\n            SET outside_calls = outside_calls + 1,\n                outside_free_used = outside_free_used + CASE WHEN $3 THEN 1 ELSE 0 END\n            WHERE platform_org_id = $1 AND day = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b1801c57fe00e2b301c5efe814f5f49faa7acefbe4c93d44e5344c90c302fad7"
+}

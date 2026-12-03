@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_sync_policy SET consecutive_failures = $2,\n            next_poll_at = now() + make_interval(secs => $3)\n        WHERE link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73bef2bf8ad8bfcb3274d9fb5476c377e4fff12a25f12999f302f63d947fa9b9"
+}

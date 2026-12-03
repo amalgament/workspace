@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, platform_org_id, cost_micros, calls, writes, bulk_units, import_units,\n                   outside_calls, outside_premium_calls\n            FROM amalgament_ai_charge_batch\n            WHERE charged_at IS NULL\n            -- Never tried first, then the least recently tried: a batch the\n            -- platform keeps holding cannot starve the others.\n            ORDER BY last_attempt_at NULLS FIRST, created_at, id\n            LIMIT $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_org_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "cost_micros",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "writes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "bulk_units",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "import_units",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "outside_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "outside_premium_calls",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "92f76b72b1202d6b6869e5de1d670e52dce83c20e900dbed951ad8a69f7f8740"
+}

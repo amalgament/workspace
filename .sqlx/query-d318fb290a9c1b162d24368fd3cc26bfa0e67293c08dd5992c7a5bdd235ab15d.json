@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE crm_review_items\n             SET status = CASE WHEN $3 THEN 'dismissed' ELSE 'resolved' END,\n                 resolved_by = $4, resolved_at = now()\n             WHERE team_id = $1 AND id = $2 AND status = 'open'\n             RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d318fb290a9c1b162d24368fd3cc26bfa0e67293c08dd5992c7a5bdd235ab15d"
+}

@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_connection_days AS d (worker_id, day, calls, writes)\n             VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 1, $2)\n             ON CONFLICT (worker_id, day) DO UPDATE\n                SET calls = d.calls + 1, writes = d.writes + EXCLUDED.writes\n                WHERE d.calls < $3 AND (EXCLUDED.writes = 0 OR d.writes < $4)\n             RETURNING d.calls",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "calls",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "af965f0da00393f4648b7cee9ab809967423cdab9248866c35ff34b991a28a3c"
+}

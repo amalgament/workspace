@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_sync_streams s\n                SET next_run_at = LEAST(s.next_run_at, now() + interval '1 hour')\n                FROM email_links l WHERE l.id = ANY($1) AND s.link_id = l.id\n                    AND s.generation = l.sync_generation",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6599a4842f4f11a35df92e9cb356451572b2373bf7da026b0b5046123472b107"
+}

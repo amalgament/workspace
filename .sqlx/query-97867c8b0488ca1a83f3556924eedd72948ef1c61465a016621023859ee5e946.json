@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE ai_model_catalog\n            SET listed = FALSE, allowed = FALSE, refreshed_at = NOW()\n            WHERE listed AND NOT (model_id = ANY($1))\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97867c8b0488ca1a83f3556924eedd72948ef1c61465a016621023859ee5e946"
+}

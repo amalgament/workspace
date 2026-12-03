@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_webhooks\n               SET window_count = CASE\n                       WHEN window_started_at IS NULL\n                            OR window_started_at <= now() - interval '1 minute' THEN 1\n                       ELSE window_count + 1 END,\n                   window_started_at = CASE\n                       WHEN window_started_at IS NULL\n                            OR window_started_at <= now() - interval '1 minute' THEN now()\n                       ELSE window_started_at END\n               WHERE id = $1\n                 AND (window_started_at IS NULL\n                      OR window_started_at <= now() - interval '1 minute'\n                      OR window_count < $2)\n               RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e242d0aca7e4c3d65096ad2ea386d316072af83233c2a1ecf1dca7cc2fd7ef36"
+}

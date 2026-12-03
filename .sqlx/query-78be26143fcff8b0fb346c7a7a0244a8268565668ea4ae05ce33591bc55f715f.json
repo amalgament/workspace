@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO amalgament_team_link (platform_org_id, macro_team_id) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "78be26143fcff8b0fb346c7a7a0244a8268565668ea4ae05ce33591bc55f715f"
+}

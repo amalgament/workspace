@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT long_threshold_tokens IS NOT NULL AS \"long!\" FROM ai_pricing WHERE model = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "long!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0f0354432d5bd74ed55dc9e27f44ea7048d77702012cc018f1a0c4856a23ccb0"
+}

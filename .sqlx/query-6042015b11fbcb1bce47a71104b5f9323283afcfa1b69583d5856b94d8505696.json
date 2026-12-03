@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT run_id, charged_minor AS \"charged_minor!\"\n               FROM research_run\n               WHERE run_id = ANY($1) AND settled_at IS NOT NULL AND charged_minor IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "charged_minor!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "6042015b11fbcb1bce47a71104b5f9323283afcfa1b69583d5856b94d8505696"
+}

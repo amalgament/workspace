@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_support_staff_verdict\n            SET staff_confirmed_at = $2, asked_at = $2\n            WHERE lower(macro_user_id) = lower($1)\n              AND (asked_at IS NULL OR asked_at < $2)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "be80805083b60f57dd9f3002e873a0769e63e57cbfb3c3821beff2d5744d52c8"
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE import_one_click_run\n            SET status = $3::text::import_run_status, error = $4, report = $5,\n                finished_at = NOW()\n            WHERE user_id = $1 AND source = $2 AND finished_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0e06e7693c6607653beb947263cd6fb3655b9efb31b209d300afcc62fb267c96"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT ul.platform_user_id AS \"platform_user_id!\", tl.platform_org_id AS \"platform_org_id!\"\n            FROM amalgament_user_link AS ul\n            JOIN team_user AS tu ON tu.user_id = ul.macro_user_id\n            JOIN amalgament_team_link AS tl ON tl.macro_team_id = tu.team_id\n            WHERE lower(ul.macro_user_id) = lower($1)\n            UNION ALL\n            -- A support seat names its organization; it must still be on that team.\n            SELECT seat.platform_user_id, seat.platform_org_id\n            FROM amalgament_staff_seat AS seat\n            JOIN amalgament_team_link AS tl ON tl.platform_org_id = seat.platform_org_id\n            JOIN team_user AS tu ON tu.user_id = seat.macro_user_id AND tu.team_id = tl.macro_team_id\n            WHERE lower(seat.macro_user_id) = lower($1)\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "platform_user_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_org_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "df1506a261c50e608275274834c9abc533f2783d7d989fc362a6f51620f2f458"
+}

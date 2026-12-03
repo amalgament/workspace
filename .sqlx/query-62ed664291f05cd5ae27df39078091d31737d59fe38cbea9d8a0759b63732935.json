@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT model AS \"key!\" FROM ai_effective_pricing\n            UNION\n            SELECT 'openrouter/' || lower(model_id) FROM ai_model_catalog\n            UNION\n            SELECT 'vercel/' || lower(model_id) FROM ai_gateway_catalog WHERE gateway = 'vercel'\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "key!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "62ed664291f05cd5ae27df39078091d31737d59fe38cbea9d8a0759b63732935"
+}

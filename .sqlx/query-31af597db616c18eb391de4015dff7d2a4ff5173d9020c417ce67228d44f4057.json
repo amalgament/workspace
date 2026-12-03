@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_webhook_deliveries\n             SET outcome = 'queued', lease_until = NULL,\n                 deferrals = LEAST(deferrals + 1, 32),\n                 -- 30 seconds, doubling, at most 5 minutes, as for event runs.\n                 next_attempt_at = now() + LEAST(\n                     interval '30 seconds' * power(2, LEAST(deferrals, 10)),\n                     interval '5 minutes'\n                 )\n             -- Only while this host's lease holds: once it ran out another\n             -- host may have taken the call.\n             WHERE id = $1 AND outcome = 'starting' AND lease_until > now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31af597db616c18eb391de4015dff7d2a4ff5173d9020c417ce67228d44f4057"
+}

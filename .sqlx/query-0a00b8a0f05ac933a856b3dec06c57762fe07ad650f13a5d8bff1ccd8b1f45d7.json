@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(charged_minor), 0)::BIGINT AS \"charged!\"\n               FROM research_run WHERE team_id = $1 AND opened_at >= $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "charged!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0a00b8a0f05ac933a856b3dec06c57762fe07ad650f13a5d8bff1ccd8b1f45d7"
+}

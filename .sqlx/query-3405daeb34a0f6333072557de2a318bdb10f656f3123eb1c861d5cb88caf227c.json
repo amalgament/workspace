@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT finished_at AS \"finished_at!\", clean AS \"clean!\" FROM (\n                SELECT run.updated_at AS finished_at,\n                       (run.status::text = 'completed' AND run.error IS NULL\n                        AND NOT EXISTS (\n                            SELECT 1 FROM import_entity entity\n                            WHERE entity.user_id = $1 AND entity.source = run.source\n                              AND entity.status = 'staged' AND entity.last_error IS NOT NULL\n                        )) AS clean\n                FROM import_run run\n                WHERE run.user_id = $1 AND run.source = ANY($2::text[])\n                  AND run.status::text IN ('completed', 'failed', 'dismissed')\n                UNION ALL\n                SELECT mapped.updated_at,\n                       (mapped.status = 'completed' AND mapped.error IS NULL\n                        AND NOT jsonb_path_exists(\n                            mapped.progress,\n                            '$[*] ? (@.failed > 0 || @.unconfirmed > 0 || @.capped == true)'\n                        )\n                        AND NOT EXISTS (\n                            SELECT 1 FROM import_entity entity\n                            WHERE entity.user_id = $1 AND entity.source = $4\n                              AND entity.status = 'importing'\n                        ))\n                FROM import_mapped_run mapped\n                WHERE mapped.user_id = $1 AND mapped.toolkit = $3\n                  AND mapped.status IN ('completed', 'failed', 'dismissed')\n            ) finished\n            ORDER BY finished_at DESC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "finished_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "clean!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "3405daeb34a0f6333072557de2a318bdb10f656f3123eb1c861d5cb88caf227c"
+}

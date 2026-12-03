@@ -1,0 +1,130 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, team_id, name, hosts, auth_kind, header_name, token_url, scope, secrets,\n                    secret_version, read_paths, operations, access_confirmed, created_by,\n                    created_at, updated_at, field_guides, test_path, token_host\n             FROM custom_connections WHERE team_id = $1 ORDER BY lower(name)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "hosts",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 4,
+        "name": "auth_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "header_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "token_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "scope",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "secrets",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 9,
+        "name": "secret_version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "read_paths",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 11,
+        "name": "operations",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 12,
+        "name": "access_confirmed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "field_guides",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 17,
+        "name": "test_path",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "token_host",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "0b94b2e7f43ce61f94c7fcc2de59965ea03f26f0131228833f567197cf898319"
+}

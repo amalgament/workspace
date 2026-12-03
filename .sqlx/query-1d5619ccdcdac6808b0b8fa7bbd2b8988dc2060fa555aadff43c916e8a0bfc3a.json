@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id FROM database_columns c\n           JOIN property_definitions p ON p.id = c.property_definition_id\n           WHERE c.id = $1 AND c.table_id = $2 AND p.database_id = $3\n             AND p.data_type = 'ENTITY' AND p.specific_entity_type = 'COMPANY'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1d5619ccdcdac6808b0b8fa7bbd2b8988dc2060fa555aadff43c916e8a0bfc3a"
+}

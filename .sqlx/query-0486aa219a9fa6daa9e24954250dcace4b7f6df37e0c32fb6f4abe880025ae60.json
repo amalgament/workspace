@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE amalgament_outside_action_run SET calls = calls + 1\n                WHERE run_id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0486aa219a9fa6daa9e24954250dcace4b7f6df37e0c32fb6f4abe880025ae60"
+}

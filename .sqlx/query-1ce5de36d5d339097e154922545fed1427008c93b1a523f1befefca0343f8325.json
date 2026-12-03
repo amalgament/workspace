@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE team_domains SET is_primary = false\n             WHERE team_id = $1 AND is_primary AND hostname <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ce5de36d5d339097e154922545fed1427008c93b1a523f1befefca0343f8325"
+}

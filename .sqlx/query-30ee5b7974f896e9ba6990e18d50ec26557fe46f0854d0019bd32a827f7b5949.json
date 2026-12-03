@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_crm_days AS d (worker_id, day, writes)\n             VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 1)\n             ON CONFLICT (worker_id, day) DO UPDATE SET writes = d.writes + 1\n                WHERE d.writes < $2\n             RETURNING d.writes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "writes",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "30ee5b7974f896e9ba6990e18d50ec26557fe46f0854d0019bd32a827f7b5949"
+}

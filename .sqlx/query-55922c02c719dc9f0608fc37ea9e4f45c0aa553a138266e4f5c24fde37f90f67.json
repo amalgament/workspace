@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_sync_policy SET paused_reason = 'needs_reauth' WHERE link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "55922c02c719dc9f0608fc37ea9e4f45c0aa553a138266e4f5c24fde37f90f67"
+}

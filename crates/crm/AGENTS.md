@@ -1,0 +1,404 @@
+# crm
+
+## What it is
+
+Part of CRM (Sales): a hexagonal crate for companies, contacts, and
+pipelines (including the legacy-CRM → Sales migration), plus the AI
+tools/HTTP/GraphQL surfaces over them.
+
+## Start here
+
+- `src/domain/service.rs`, `src/domain/pipelines.rs`: core use cases.
+- `src/domain/pipeline_commercial.rs`: protected Outcome and amount/currency
+  identities, insert defaults and write validation, for pipelines that track a
+  record; `apply_ops` runs it before stage-requirement validation. A generic
+  pipeline, or one from a writer older than the migration, has no such fields.
+  See the [outcome/currency design](../../docs/design/crm-outcome-currency.md)
+  for migration assumptions.
+- `src/domain/pipelines/requirements.rs`: stage-entry rules keyed by column and
+  option IDs. `apply_ops` validates every pipeline write under the pipeline write
+  guard; agent/CSV workflows use the same service. Deletions cascade rules.
+- `src/domain/pipeline_workflows/`: pipeline entry/field/record ops built on
+  the shared `databases` engine (Sales pipelines are a `databases` consumer).
+- `src/domain/crm_csv.rs`, `src/domain/crm_transfer.rs`: CSV import/export for
+  agents and the SDK (companies, pipeline entries, pipeline exports as text or
+  a saved file). Writes go through the
+  pipeline workflows and `CrmService`; CSV files reach documents through the
+  `CsvFiles` port, implemented in `ai_tools::crm_csv_files`.
+- `src/inbound/axum_router.rs` (+ `axum_router/*.rs`): HTTP handlers.
+- `src/inbound/pipeline_workflows.rs`: HTTP routes over the pipeline workflows
+  and CSV transfers (entries by record, fields by name, options by label),
+  merged into `/crm` beside `src/inbound/pipelines.rs`; the SDK's pipeline
+  entry methods call them, and `GET /crm/pipelines/details` (every pipeline
+  with its fields and version, as `ListPipelines` sees them) backs
+  `crm.pipelines.listWithFields()`.
+- `src/inbound/toolset.rs` (+ `toolset/*.rs`): AI tool definitions.
+- `src/outbound/companies_repo.rs`: the Postgres adapter for companies/contacts.
+- `src/domain/feed/` (+ `src/outbound/feed.rs`, `pipeline_workflows/upsert.rs`):
+  data feeds, the CRM writes apps that run on their own make with nobody
+  watching (`CrmFeedService`): find or add a contact by what names it, and
+  upsert a pipeline entry by a key field.
+- `SALES_BACKFILL.md`: how the legacy-CRM-to-Sales migration behaves.
+
+## Scope
+
+- Owns: CRM company/contact records, pipelines, and their HTTP/AI-tool/search
+  surfaces for a team; `crm_identities`, `crm_review_items`, `crm_feed_requests`.
+- Not here: the contact *graph* (who a user knows) → `crates/contacts`;
+  shared database storage/positions → `crates/databases`.
+
+## Boundaries
+
+- Cargo features gate what's pulled in: `lookup` and `search` are read-only,
+  sqlx-only slices for other domains to depend on without pulling in
+  `unfurl`/`axum`; pick the narrowest feature for a new caller.
+- Depends on: `entity_access` (ports-and-adapters base), `databases` (ports),
+  `filter_ast`, `item_filters`, `macro_authorization`, `properties`.
+- Used by: `email`, `memory`, `ai_tools`, `soup`/`models_soup`, `graphql_crm`,
+  `search_service`, `complete_graph`; composition roots include
+  `document_storage_service`, `agent_harness_service`, `mcp_service`,
+  `email_service`, `agent_trigger_service`, `scheduled_action`.
+
+## Recipes
+
+- Add an HTTP route: `src/domain/service.rs` (or a domain submodule) →
+  `src/inbound/axum_router/<name>.rs` → `src/inbound/axum_router.rs` (mount it).
+- Add an AI tool: `src/inbound/toolset/<name>.rs` → `src/inbound/toolset.rs`
+  (register it) → its `test.rs`.
+- Change pipeline behavior: `src/domain/pipelines.rs` or
+  `src/domain/pipeline_workflows/*.rs` → `src/outbound/pipelines.rs` →
+  matching test under `src/domain/pipeline_workflows/*/test.rs`.
+
+## Checks
+
+- `cargo test -p crm` (`SQLX_OFFLINE` unset; needs a local MacroDB — see
+  `.agents/rules/rust/guardrails.md`). After query/migration changes, run
+  `just sqlx::prepare_db "$DATABASE_URL"` from the repository root inside Nix,
+  using the same isolated database as the tests.
+- For member-access changes, also run `cargo test -p crm --all-features member_access`;
+  the HTTP, search and tool revocation test requires the `search` feature.
+- After tool input or description changes, regenerate frontend tool types and
+  public MCP reference pages using the
+  [entity creation guide](../../docs/guides/add-entity.md#13-ai-and-mcp-tools);
+  CI checks both outputs.
+
+## Gotchas
+
+- Do-not-contact (`domain/dnd.rs`, store `outbound/dnd.rs`, feature `dnd`):
+  per team, normalized address (lowercased email, E.164 phone) and channel
+  (email, SMS, call, WhatsApp) in `crm_contact_dnd`, every change in the
+  append-only `crm_contact_dnd_audit` (no foreign keys). Imports only make a
+  state stricter or known (`DndState::after_import`); only a person changes
+  it by hand (`inbound/dnd_router.rs`, `PUT /crm/do-not-contact`, session
+  origin only), and lifting `blocked` to `allowed` takes the team's owner or
+  an admin (`DndError::NeedsAdmin`). Emails are matched lowercased, inside
+  `<...>` and without `mailto:`. `ContactGate` is the one check every send makes: a send is
+  refused whole, naming who is held, when any recipient is blocked or
+  unknown for a team the sender is on, and refused when it cannot be
+  checked. `OutsideSendGate` + `dnd/outside.rs` classify agents'
+  connected-app and custom MCP tool calls: send words match as word
+  prefixes, read words only as whole words, the word `SEND` always sends,
+  and a call naming guests (`attendees`, `guests`, ...) is an email send to
+  them; recipients come from known keys and any key ending `_email(s)`,
+  `_phone(s)` or `recipients`. The word lists are pinned in tests.
+  `check_reaching_call` (`classify_reaching`) is for callers with nobody
+  watching each call (workers): any call whose arguments name a recipient
+  is also a send, whatever the tool is called, and its refusal gives only
+  how many are held (`held_count_text`), never who, since run output is
+  read by others. `outside::is_recipient_key` (any case, contact ids
+  included) is what custom connections refuse in queries and bodies.
+  Hosts wire the gate into email (send and delivery), calendar invitations,
+  WhatsApp direct sends and both connected-app meters; each refuses until
+  wired.
+- Unsubscribe links (`domain/dnd/unsubscribe.rs`, table
+  `crm_unsubscribe_links`, feature `dnd`): a send to exactly one person
+  (`single_recipient`) gets a random `mun_` token, stored only as its
+  SHA-256 with the sending teams and the normalized address. The public
+  `/unsubscribe/{token}` (`inbound/unsubscribe_router.rs`, mounted by the
+  agent harness with no sign-in) shows a confirm page on GET and uses the
+  link on POST (the button, or RFC 8058 one-click), blocking the address on
+  email for those teams like an import (stricter only, source
+  `unsubscribe`, audited `unsubscribe_link`). Every token gets the same
+  page; only a storage failure differs (503). `PgContactLinks` makes links
+  only for a recipient one of the sender's teams holds as a CRM contact
+  (the email tools), and refuses such a send (`DndError::NoPublicUrl`)
+  without a public https base (`unsubscribe::public_base`); workers link
+  every one-person send.
+- Selected-email policy types live in `domain/email_rules.rs`; their validation
+  checks format/resource bounds only. Target authorization and activation are
+  separate operations. Selected storage keeps legacy `enabled` false;
+  recognize `enabled OR selected_enabled` for compatible grant readers without
+  bypassing legacy-write guards. Keep the scalar predicate, set-based ingestion
+  and inlined Team reader in parity; live contact/company selectors follow
+  same-team role visibility and retain every exclusion veto. Activation remains
+  unavailable until the policy API and generation-safe backfill are ready.
+  Private rule controls use the membership boundary of `/crm/email-privacy`,
+  including after CRM viewing denial; resolving CRM details still needs record access.
+
+- Dormant policy storage lives in `domain/email_policy.rs` and
+  `outbound/companies_repo/email_policy/`. Initialize consent identity only via
+  `OpenEmailPolicy::Initialize`; `Existing` never creates a row and checks the
+  incarnation before idempotency lookup. The later API owns version CAS and
+  authentication. Worker checkpoints/completion must pass their captured
+  generation, never substitute the transaction's current version. Preview IDs
+  are immutable retry identities; a new ID replaces the member's slot.
+  Source events page raw contact/company rule references before filtering active
+  revisions. Wire event insertion inside the source edit's existing transaction,
+  under its privacy lock; do not call it as a separate post-commit effect.
+  No selected activation or policy worker is wired by this storage layer.
+
+- A generic pipeline has `record_type: None` and an unprotected primary column,
+  which can change type or be deleted, leaving `primary_column_id` naming no
+  column; `referencing_rows` reads tracked pipelines only. Don't add `ON DELETE`
+  actions touching the pipeline row: they wait on the row lock the write guard
+  holds, and the request hangs.
+- The Pipelines card (`entries`) starts from the records: `referencing_rows`
+  reaches primary cells through `idx_ep_database_row_references_gin` (keep its
+  literal `entity_type`/`type` predicates, the guarded uuid cast, and the
+  materialized CTE that keeps a generic plan from probing once per pipeline),
+  grants are read for the holding pipelines only (`get_pipelines_access`, fenced
+  per pipeline), and one `lock_live_many` guard
+  covers every pipeline while `storage_tables_rows` reads their columns and
+  cells. Never start it from the viewer's pipelines or lock them one at a time:
+  that cost grew with every pipeline the viewer can see.
+- Pipeline board-position reads require a pipeline View receipt, hold its live
+  lifecycle guard, and scope the view to its backing table/database through
+  `DatabaseStorage::storage_view_positions`.
+- `src/domain/generic_email_domains.rs` filters both manual company creation
+  and email-driven contact population. Cover legitimate company-domain
+  exceptions with regression tests when correcting the blocklist.
+- Data feeds (`domain/feed`). Every call names one person and one team
+  (`FeedOrigin`) and is refused unless that is the person's own team with
+  the CRM on; every statement in `outbound/feed.rs` is scoped to that team.
+  Identifiers are normalized first (`normalize.rs`: lowercased email; phone
+  to E.164, read as US or Canada when it has no country code and refused
+  when it cannot be read; an outside id is a slug source plus opaque text)
+  and stored in `crm_identities`: an email or outside id names one contact
+  per team, a phone may be held by several. Matching (`matching.rs`) goes
+  outside id, then email (identity rows and `crm_contact_emails`), then
+  phone. A feed's word never adds a way to reach someone: a match by
+  outside id or email that brings a phone or email the contact does not
+  hold, a lone phone match that brings any email, several contacts,
+  identifiers naming different contacts, and a shared phone each write
+  nothing and open a `crm_review_items` row, once per question, at most
+  `MAX_OPEN_REVIEWS` open per team (past it the call is refused). A certain
+  match gains only outside ids and a name when it had none
+  (`ct.name IS NULL`; a contact added without a name has none). Outside ids
+  are trusted input: whoever controls one controls the match, so they must
+  never come from a public form. A new contact is added in one
+  transaction under a per-team lock (`insert_contact`), with its own
+  `team_id`, under the team's company for a business domain it holds, else
+  with no company; never a new company. A contact with no email stores a
+  NULL email, and only a person's answer fills it, and only on a contact
+  with no company (`fill_email`).
+  Do-not-contact from a feed only ever blocks (`DndRepo::record_import`,
+  source `feed`): on the addresses the call brings, stored before the
+  match, and on every address the team holds for a contact found for
+  certain. A hold asked for is stored or the call is refused; a `false`
+  over a stored hold refuses the call. `hold_contact` stores the holds
+  alone, for callers that must record an opt-out before their own limits.
+  A review for a new phone or email on one known contact
+  (`matching::NEW_ADDRESS`) still answers that contact's id, so the caller
+  can go on with them, and an opt-out on it holds their stored addresses
+  too. Review items are listed and answered through
+  `CrmFeedService::review_list` / `resolve_review`, by the AI tools
+  `ListCrmReviews` and `ResolveCrmReview` (`inbound/toolset/reviews.rs`; no
+  HTTP route or screen yet). An answer never gives a contact an email that
+  is another contact's own address (`own_identities`). The claim and the
+  writes are one transaction, an
+  item about a hidden contact or a pipeline the person cannot change is
+  not listed or answerable for them, and only a person's answer attaches a
+  phone or email or fills a missing email. Nothing here sends anything.
+  Pipeline entries (`PipelineEntryUpsert`): the key is a text or number
+  field matched exactly; no entry is added unless the call names its record;
+  no entry or several is a review item (which keeps the key and the field
+  names, never the values); a null or empty value never empties a field;
+  `StageRule` makes stages forward-only for that call (`stages.rs`); fields
+  whose names mark sensitive personal data (`sensitive_field`) are refused;
+  a caller held to approved columns passes their ids (`allowed`), so a
+  column renamed to an approved name is refused. Per call: `matchStages`
+  (only an entry in those stages is the match; one that moved on is
+  untouched, so a record can hold several entries over time),
+  `fillIfEmpty`, `createOnly` and `append` (text, on a new line, capped) as
+  write modes, and an `idempotencyKey` remembered seven days in
+  `crm_feed_requests`, replayed only to someone who may still change the
+  pipeline (the answer is stored after the write, so a crash between the
+  two can repeat one write). One field in two spellings is refused, and
+  so is a write-mode list longer than a call's fields may be. Values are
+  capped and hold no control
+  characters; an unknown option label is refused; a database refusal's own
+  text never reaches the caller. The caller holds the key's lock: two
+  upserts of one key can both add an entry otherwise.
+
+- `resolve_association` also accepts `CrmAssociation::Activity`: all records in
+  teams within the viewer/verified-bot scope, excluding hidden rows
+  even for admins. Preserve distinct contact IDs that share an email; returned
+  domains and addresses constrain the viewer's mailbox, not team email access.
+  `activity_property_edges` returns the items whose Companies or Contacts
+  property names a record of the same scope: it reads only the scope's visible
+  company and contact ids and probes each property's partial GIN index once
+  per id, so its cost follows the scope's records (about 2.6 us and 2.4
+  buffers each warm: 38 ms for 4k companies and 10k contacts), never other
+  teams' property rows. Keep each probe a fenced lateral: as a plain join, a
+  selective kind filter flipped the plan into testing every record against
+  every property row (1.8 s). Revisit if a team's records near 40k (100 ms).
+  Keep its visibility rules identical to the Activity arm's. It reads the
+  pool `with_activity_edges_replica` names, the replica for DSS's list Soup,
+  after checking the viewer's current permitted teams on the primary. Record
+  data lags like the rest of a list: a record hidden moments ago can still
+  match, and a record just added may not yet. Membership removal and CRM access
+  revocation take effect on the next request. Each item still passes its own
+  source's access check. Every other CRM read and write stays on the primary.
+- An archived call links to the companies whose domain a participant's address
+  is at, and separately to every visible contact of the team holding the
+  address as any of its addresses, with or without a company, together with
+  that contact's company (`src/outbound/call_link.rs`). A contact under a
+  hidden company links neither, and a team's own members never match its CRM. Calendar events and
+  bookings have no link by attendee address: they reach a record only through
+  a Companies or Contacts property someone set, a reference, or the call held
+  for them.
+
+- Manual companies require a name and accept an optional domain; explicit
+  contact creation accepts any valid email, including personal providers.
+  Email population still infers companies by domain. Do not apply manual
+  creation rules to capture/consent; see `docs/design/crm-contact-creation.md`.
+- Contact setters add or remove an address, choose the primary, link/switch
+  company for a personal-provider primary, or unlink a company; the rules live
+  in `src/domain/contact_update.rs`. Validate under the contact lock and reject
+  same-team duplicates without disclosing restricted matches. A new address
+  must be free across the team; a link, switch or unlink re-checks every
+  address the contact holds. Preserve ID, archive and sources.
+- A company-domain contact has a company and an address on one of that
+  company's `crm_domains` (`CrmContact::company_domain_emails`; there is no
+  stored marker). It cannot be unlinked or moved, and its last such address
+  cannot be removed. Read queries and the edit path compute it with the same
+  SQL expression; keep them identical.
+- Removing an address deletes only its `crm_contact_emails` row. Mailbox sources
+  stay, removed addresses are not remembered, and later mail from one may file a
+  fresh contact. Removing the primary promotes the oldest address left.
+- Personal sync and cleanup resolve one same-team/email contact across all companies,
+  including hidden rows; skip ambiguous identities and preserve manual company choices.
+- Serialize single and bulk source teardown company-before-source/contact, and
+  re-read the target after waiting; orphan deletion must not cascade a new manual link.
+- CRM availability requires current membership and effective `team_user.crm_access`;
+  admins/owners always qualify. Recheck `CrmTeamReceipt::check_access` on CRM
+  record and shared-setting operations; aggregate Soup/search paths return no
+  denied records. Entity receipts and requester-side email grants use the same
+  primary-backed predicate.
+  Contribution consent is independent and remains manageable after CRM denial.
+  Team preference writes remain disabled by the rollout gate until old removal
+  writers have drained; that gate never weakens these read checks.
+  `/crm/member-access` reads authority even for a denied viewer; storage's response
+  opt-in response hint lets an open client retire stale snapshots. Only that
+  hint has a three-second per-instance cache; receipts and the authority endpoint
+  stay fresh. See `docs/CRM_EMAIL_PRIVACY.md` for the request header and latency.
+- Population is independent of the contributor's CRM viewing permission.
+  Population takes the shared `crm-email:{team}` advisory lock, then the
+  `crm-contact:{team}:{link}:{email}` lock (which `depopulate_contact` also
+  takes before its domain lock), parent team `KEY SHARE`, the mailbox scan,
+  then the domain advisory lock and entity rows. Never run the mailbox scan
+  under a domain lock: a team backfill queues every population of the domain
+  behind it. Population transactions set a five-second `lock_timeout` and
+  return `CrmError::Contended` so their job is deferred, not held. Privacy changes
+  take the exclusive privacy lock before domain/entity locks. Keep locks through
+  commit; never wait on a domain or privacy lock after acquiring CRM entity
+  rows. Only shared team, mailbox and member row locks may precede a domain lock,
+  and no domain-lock holder may lock those rows exclusively.
+  Manual creation retains domain/parent/entity ordering without email consent.
+  Contact field edits take exclusive privacy coordination before discovery/domain
+  locks because reassignment changes contribution eligibility; they never require
+  consent or enable sync. Assigned personal contacts under disabled parent sync
+  retain their identity/company but receive no email-derived source/history writes.
+  Legacy enable is a compatibility no-op; disable/purge is retired.
+- Bound pipeline read- and write-guard waits, and contact population lock waits,
+  with a transaction-local five-second timeout so waiters release pool
+  connections needed by the holder's work.
+- When depopulating an email, prefer its domain-linked contact over a manual
+  unfiled record so mailbox-source teardown reaches the synced contact.
+- Thread exceptions live in `crm_email_thread_exclusions`, scoped to one
+  team/member/mailbox/thread; mutations and paginated listing are owner-only.
+  Keep these contribution controls available to members denied CRM viewing,
+  like mailbox consent; use membership authority without `check_access`.
+  Require `enable-crm-thread-exclusions` in the domain before set/clear, failing
+  closed when unavailable; keep rollout off until ingestion and Team email readers
+  understand exceptions. Keep `crm_email_thread_excluded`, the Team reader's
+  `ALLOWED` rule and the set-based interaction scan in parity.
+  Another contributor's copy remains eligible. Restore queues backfill; exclusion
+  preserves records and prior interaction dates, like personal blocked domains.
+- Domain exclusions affect contribution and CRM email reads, never record
+  visibility. Preserve archive state on block/unblock and consent withdrawal.
+- Keep ambiguous CSV contact lookups unresolved without creating records for
+  them; continue valid rows, but propagate lookup storage and authorization failures.
+
+- `POST /crm/previews` titles up to 100 companies and 100 contacts in one
+  read for web chips (`src/outbound/companies_repo/previews.rs`). It must
+  answer each record as `GET /crm/companies/{id}` and `GET /crm/contacts/{id}`
+  do (current membership and effective CRM access; members see no hidden company, hidden contact, or
+  contact under a hidden company; the name and first domain the read returns,
+  domains ordered by `created_at`, then id), and leave out any record the
+  reads refuse (401, for a missing record too). Change both together;
+  `companies_repo/test/previews.rs` compares them for every role and caller,
+  including revocation and regrant on the same session and contact-page route.
+
+- Company names/logos live in the global `crm_domain_directory`. Only the
+  email pubsub workers carry a real `CompanyMetadataResolver`, using public
+  homepage metadata through `unfurl`; every other
+  binary uses `NoOpCompanyMetadataResolver`, which leaves a pending entry
+  (NULL `enriched_at`) that `CrmServiceImpl::enrich_pending_domains` resolves
+  later with bounded retries. Never store an empty entry for a domain no
+  resolver answered for: resolved entries are permanent.
+- Apollo enrichment has been removed. Historical provider fields in the
+  directory remain readable; do not clear existing metadata or drop columns
+  as part of provider removal.
+- Contacts carry their own `team_id`; `company_id` and `email` are optional.
+  Scope contact reads by `ct.team_id` and LEFT JOIN the company for its
+  `hidden` flag and name. Email sync files personal-provider addresses
+  (`is_personal_email_domain`) as company-less contacts when no identity exists and the team
+  turns `exclude_personal_emails` off; `crm_blocked_domains` stops sync per
+  domain. CRM-scoped previews accept eligible company-less contacts using
+  their team and email address. Company-less contacts add no independent
+  thread-access grant, but hidden ones suppress their team's
+  CRM-derived grant for members; independent access grants still apply.
+- Every address a contact is known by is a row in `crm_contact_emails`, stored
+  trimmed and lowercased. `crm_contacts.email` is the primary address, and a
+  trigger records it in that table. Find a contact by address through
+  `crm_contact_emails` (sync, teardown, email scope, thread access, call
+  linking, the activity scope); read `crm_contacts.email` only to display the
+  primary. Contact search and listing still match the primary only.
+  The table has no team column, so a read by address starts from the address
+  index and a read by team probes it once per contact: keep both behind their
+  `OFFSET 0` fences, or the planner joins against every team's addresses.
+  Company-domain population still
+  upserts on company and primary, but first looks for a contact that holds the
+  address as a further one and refreshes it instead: under the domain's
+  company, or anywhere in the team when nobody is filed under the domain with
+  it. A mailbox source is recorded per contact and mailbox, not per address:
+  `depopulate_contact` keeps it while that mailbox still has mail with another
+  of the contact's addresses (`other_address_mail.sql`), checked before the
+  domain lock like population's mailbox scan.
+- The Sales migration (`SALES_BACKFILL.md`) is forward-only and additive —
+  its down migration refuses to erase completion or user edits; never revert
+  it to undo a bad migration, only the application code that reads it.
+- `ConvertPipelineToContacts` (`pipeline_workflows/convert.rs`, SQL in
+  `outbound/pipelines/convert.rs`) turns a company pipeline into a contact
+  one, matching entries by the first address in a text field. Team owners and
+  admins with edit access only; a dry run counts by entry id and writes
+  nothing. Applying runs in one transaction under `lock_write`: it lifts and
+  restores the primary column's `change_type` protection to retype its
+  definition, rewrites matched primary cells, sets `record_type`, and bumps
+  the table version with no journal entry, so readers see a gap and reload
+  the table whole. Unmatched entries (only with `leaveUnmatched`) keep their
+  company reference.
+- `CopyPipelineFieldsToContacts` (`domain/contact_fields.rs`) copies a contact
+  pipeline's text fields onto its contacts as team text properties through
+  the `ContactPropertyStore` port (`ai_tools::contact_properties` over the
+  properties service): it creates missing properties by name and fills only
+  empty values, never overwriting.
+- The pipeline `edit` route refuses `sharing` from a scoped agent session
+  (`agent_correlation::context::refuse_sharing`, 403); a new sharing field
+  joins that check.
+
+## Related
+
+- Rules: `.agents/rules/rust/architecture.md`, `.agents/rules/rust/db.md` ·
+  Skill: `database-core`

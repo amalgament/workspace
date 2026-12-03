@@ -1,0 +1,21 @@
+[package]
+name = "import_crm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+http = { workspace = true }
+import_tracker = { path = "../import_tracker" }
+macro_user_id = { path = "../macro_user_id" }
+pipedream_mcp = { path = "../pipedream_mcp" }
+rootcause = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+urlencoding = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

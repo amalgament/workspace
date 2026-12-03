@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO mcp_server_share_uses\n            (id, share_id, owner_id, server_url, grantee_id, tool, read_only, outcome, used_at)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2be7a69e30b777e30172a64ff4f1d6b347d67ac9022dcfe7c4e54b6baa2716aa"
+}

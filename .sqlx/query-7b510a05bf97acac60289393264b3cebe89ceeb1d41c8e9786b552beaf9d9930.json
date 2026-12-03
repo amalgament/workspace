@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM composio_account_deletions WHERE connected_account_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b510a05bf97acac60289393264b3cebe89ceeb1d41c8e9786b552beaf9d9930"
+}

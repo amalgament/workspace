@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE import_run\n            SET lease_owner = $2,\n                lease_expires_at = NOW() + ($3::double precision * interval '1 second'),\n                scope = $4, review_id = $5, sharing = $6, one_click = $8, updated_at = NOW()\n            WHERE user_id = $1 AND source = $7 AND status IN ('running', 'importing')\n              AND lease_owner IS NULL AND lease_expires_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Float8",
+        "Jsonb",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "94e60214184cb933066a61f4f981a0f3d31af1f89e973b14bd68f70433ed2b64"
+}

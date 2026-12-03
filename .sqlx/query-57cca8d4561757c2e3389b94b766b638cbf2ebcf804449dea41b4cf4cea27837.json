@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE database_columns SET display_name = $2 WHERE id = $1 AND display_name = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57cca8d4561757c2e3389b94b766b638cbf2ebcf804449dea41b4cf4cea27837"
+}

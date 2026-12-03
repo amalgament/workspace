@@ -1,0 +1,19 @@
+{
+  "version": "01a1f4b6-b4a5-7d9a-9197-e8defb5e41d9",
+  "provider": "vercel",
+  "model": "zai/glm-5.3",
+  "effectiveAt": "2026-11-19T00:00:00Z",
+  "validUntil": "2027-02-19T00:00:00Z",
+  "source": "https://ai-gateway.vercel.sh/v1/models/zai/glm-5.3/endpoints",
+  "verifiedAt": "2026-11-19T00:00:00Z",
+  "cacheWritePolicy": "provider_default",
+  "counterSemantics": "disjoint",
+  "supplierFeeBps": 0,
+  "providerTokens": {
+    "inputPicoUsdPerToken": 1400000,
+    "outputPicoUsdPerToken": 4400000,
+    "cacheReadPicoUsdPerToken": 140000,
+    "cacheWritePicoUsdPerToken": 1400000,
+    "reasoningPicoUsdPerToken": 4400000
+  }
+}

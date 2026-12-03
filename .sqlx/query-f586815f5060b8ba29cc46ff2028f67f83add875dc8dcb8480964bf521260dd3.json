@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT covered.id AS \"id!\"\n        FROM support_full_access_entities($1, $2) AS covered(id)\n        WHERE CASE $2\n            WHEN 'dashboard' THEN EXISTS (\n                SELECT 1 FROM dashboard_entities e WHERE e.id = covered.id)\n            WHEN 'app' THEN EXISTS (\n                SELECT 1 FROM app_entities e WHERE e.id = covered.id)\n            WHEN 'worker' THEN EXISTS (\n                SELECT 1 FROM worker_entities e WHERE e.id = covered.id)\n            WHEN 'crm_pipeline' THEN EXISTS (\n                SELECT 1 FROM crm_pipeline_entities e WHERE e.id = covered.id)\n            WHEN 'scheduled_action' THEN EXISTS (\n                SELECT 1 FROM scheduled_action e WHERE e.id = covered.id)\n            WHEN 'database' THEN EXISTS (\n                SELECT 1 FROM database_entities e WHERE e.database_id = covered.id)\n            WHEN 'form' THEN EXISTS (\n                SELECT 1 FROM forms e WHERE e.id = covered.id AND e.trashed_at IS NULL)\n            ELSE TRUE\n        END\n        ORDER BY covered.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f586815f5060b8ba29cc46ff2028f67f83add875dc8dcb8480964bf521260dd3"
+}

@@ -1,0 +1,216 @@
+[package]
+default-run = "email_service"
+edition = "2024"
+name = "email_service"
+publish = false
+version = "0.1.0"
+
+[[bin]]
+name = "email_service"
+path = "src/main.rs"
+
+[[bin]]
+name = "backfill_contacts"
+path = "src/bin/backfill_contacts/backfill_contacts.rs"
+
+[[bin]]
+name = "backfill_calendar_flags"
+path = "src/bin/backfill_calendar_flags/backfill_calendar_flags.rs"
+
+[[bin]]
+name = "backfill_attachment_flags"
+path = "src/bin/backfill_attachment_flags/backfill_attachment_flags.rs"
+
+[[bin]]
+name = "backfill_signal_flags"
+path = "src/bin/backfill_signal_flags/backfill_signal_flags.rs"
+
+[[bin]]
+name = "backfill_outlook_snippets"
+path = "src/bin/backfill_outlook_snippets/backfill_outlook_snippets.rs"
+
+[[bin]]
+name = "reimport_outlook_folders"
+path = "src/bin/reimport_outlook_folders/reimport_outlook_folders.rs"
+
+[[bin]]
+name = "backfill_gmail_attachments"
+path = "src/bin/backfill_gmail_attachments/backfill_gmail_attachments.rs"
+
+[[bin]]
+name = "backfill_sfs_attachments"
+path = "src/bin/backfill_sfs_attachments/backfill_sfs_attachments.rs"
+
+[[bin]]
+name = "pubsub_workers"
+path = "src/bin/pubsub_workers/pubsub_workers.rs"
+
+[[bin]]
+name = "find_used_sfs_ids"
+path = "src/bin/find_used_sfs_ids/find_used_sfs_ids.rs"
+
+[[bin]]
+name = "find_unused_sfs_ids"
+path = "src/bin/find_unused_sfs_ids/find_unused_sfs_ids.rs"
+
+[[bin]]
+name = "cleanup_unused_sfs"
+path = "src/bin/cleanup_unused_sfs/cleanup_unused_sfs.rs"
+
+[[bin]]
+name = "reverse_sfs_mappings"
+path = "src/bin/reverse_sfs_mappings/reverse_sfs_mappings.rs"
+
+[[bin]]
+name = "email_service_openapi"
+path = "src/openapi.rs"
+
+[[bin]]
+name = "email_service_doppler_config"
+path = "src/doppler_config.rs"
+
+
+# Built only by the `build-service-bins` CI job, which needs the real binaries;
+# `test = false` keeps it out of the test job.
+[[test]]
+name = "service_binary_builds"
+path = "tests/service_binary_builds.rs"
+test = false
+
+[features]
+attachment_upload = []
+connection_gateway = []
+contacts_sync = []
+default = [
+  "attachment_upload",
+  "connection_gateway",
+  "contacts_sync",
+  "gmail_webhook_auth",
+  "sfs_map",
+  "sfs_delete",
+]
+gmail_webhook_auth = []
+local_auth = ["macro_authorization/local_auth"]
+local_queue = []
+sfs_map = []
+sfs_delete = []
+
+[dependencies]
+agent_correlation = { path = "../../crates/agent_correlation", features = ["http", "postgres"] }
+calendar_events = { path = "../../crates/calendar_events", features = ["crm-gate", "google", "inbound", "postgres", "schema"] }
+ai_usage = { path = "../../crates/ai_usage" }
+anyhow = { workspace = true }
+authentication_service_client = { path = "../../crates/authentication_service_client" }
+macro_aws_config = { path = "../../crates/macro_aws_config", features = ["s3", "sqs"] }
+aws-sdk-s3 = { workspace = true }
+aws-sdk-secretsmanager = { workspace = true }
+aws-sdk-sqs = { workspace = true }
+axum = { workspace = true }
+axum-extra = { workspace = true }
+base64 = { workspace = true }
+bytes = { workspace = true }
+chrono = { workspace = true }
+cloudfront_sign = { workspace = true }
+connection_gateway_client = { path = "../../crates/connection_gateway_client" }
+crm = { path = "../../crates/crm" }
+unfurl = { path = "../../crates/unfurl", features = ["outbound"] }
+document_storage_service_client = { path = "../../crates/document_storage_service_client" }
+doppler-config = { workspace = true }
+ego-tree = { workspace = true }
+email = { path = "../../crates/email", features = ["axum", "calendar_invitations", "gmail_senders", "gmail_token", "inbound", "outbound", "mailbox", "sqs"] }
+entity_access = { path = "../../crates/entity_access", default-features = false, features = ["outbound"] }
+entity_access_management = { path = "../../crates/entity_access_management" }
+provider_transport = { path = "../../crates/provider_transport", features = ["env", "postgres"] }
+email_api_client = { path = "../../crates/email_api_client", features = ["ports", "outbound-gmail", "outbound-outlook", "microsoft-gate"] }
+email_db_client = { path = "../../crates/email_db_client" }
+email_utils = { path = "../../crates/email_utils" }
+frecency = { path = "../../crates/frecency", features = ["postgres"] }
+futures = { workspace = true }
+gmail_client = { path = "../../crates/gmail_client" }
+google_token = { path = "../../crates/google_token" }
+html-escape = { workspace = true }
+http = { workspace = true }
+http-body-util = { workspace = true }
+infer = { workspace = true }
+lol_html = { workspace = true }
+macro_auth = { path = "../../crates/macro_auth" }
+macro_authorization = { path = "../../crates/macro_authorization", features = [
+  "postgres",
+] }
+macro_cors = { path = "../../crates/macro_cors" }
+macro_tower_layers = { path = "../../crates/macro_tower_layers" }
+macro_config = { path = "../../crates/macro_config" }
+macro_db_client = { path = "../../crates/macro_db_client" }
+macro_entrypoint = { path = "../../crates/macro_entrypoint" }
+macro_env = { path = "../../crates/macro_env" }
+macro_event_broker = { path = "../../crates/macro_event_broker" }
+macro_env_var = { path = "../../crates/macro_env_var" }
+macro_queues = { path = "../../crates/macro_queues" }
+macro_middleware = { path = "../../crates/macro_middleware", default-features = false }
+notification = { path = "../../crates/notification" }
+macro_user_id = { path = "../../crates/macro_user_id" }
+macro_uuid = { path = "../../crates/macro_uuid" }
+mime_guess = "2.0.5"
+channels = { path = "../../crates/channels", features = ["outbound"] }
+contacts = { path = "../../crates/contacts" }
+generic_email_domains = { path = "../../crates/generic_email_domains" }
+model = { path = "../../crates/model" }
+model-entity = { path = "../../crates/model-entity" }
+model_file_type = { path = "../../crates/model_file_type" }
+model_notifications = { path = "../../crates/model_notifications" }
+models_email = { path = "../../crates/models_email" }
+models_properties = { path = "../../crates/models_properties" }
+pipedream_mcp = { path = "../../crates/pipedream_mcp" }
+rand = { workspace = true }
+redis = { workspace = true, features = [
+  "cluster-async",
+  "connection-manager",
+  "tokio-rustls-comp",
+] }
+regex = { workspace = true }
+reqwest = { workspace = true, features = ["stream"] }
+rootcause = { workspace = true }
+s3_client = { path = "../../crates/s3_client" }
+scraper = { workspace = true }
+secretsmanager_client = { path = "../../crates/secretsmanager_client" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+sqlx-core = { workspace = true }
+sqs_client = { path = "../../crates/sqs_client", default-features = false, features = [
+  "email",
+  "gmail",
+  "sfs_delete",
+  "sfs_uploader"
+] }
+sqs_worker = { path = "../../crates/sqs_worker" }
+static_file_service_client = { path = "../../crates/static_file_service_client" }
+strum_macros = { workspace = true }
+system_properties = { path = "../../crates/system_properties" }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["signal"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tokio-retry.workspace = true
+tower = { workspace = true }
+tower-http = { workspace = true, features = [
+  "compression-gzip",
+] }
+tracing = { workspace = true }
+unicode-segmentation = { workspace = true }
+url = { workspace = true }
+urlencoding = { workspace = true }
+utoipa = { workspace = true }
+utoipa-swagger-ui = { workspace = true }
+uuid = { workspace = true }
+
+macro_service_urls = { path = "../../crates/macro_service_urls" }
+workspace-hack = { version = "0.1", path = "../../crates/workspace-hack" }
+
+[dev-dependencies]
+opentelemetry = { workspace = true, features = ["trace"] }
+opentelemetry_sdk = { workspace = true, features = ["trace", "testing"] }
+tracing-opentelemetry = { workspace = true }
+tracing-subscriber = { workspace = true }
+macro_auth = { path = "../../crates/macro_auth", features = ["testing"] }
+macro_db_migrator = { path = "../../crates/macro_db_migrator" }

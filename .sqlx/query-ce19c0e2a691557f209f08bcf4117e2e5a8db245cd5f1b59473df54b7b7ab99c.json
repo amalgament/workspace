@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO ai_model_catalog (\n                model_id, vendor, name, supports_tools, context_length,\n                prompt_usd_per_mtok, completion_usd_per_mtok,\n                cache_read_usd_per_mtok, cache_write_usd_per_mtok,\n                long_threshold_tokens, long_prompt_usd_per_mtok, long_completion_usd_per_mtok,\n                long_cache_read_usd_per_mtok, long_cache_write_usd_per_mtok,\n                fee_bps, price_endpoints, unbilled_charges, message_cost_usd, tier,\n                provider_slugs, allowed, listed, refreshed_at\n            ) VALUES (\n                $1, $2, $3, $4, $5,\n                $6::bigint::numeric / 1000000, $7::bigint::numeric / 1000000,\n                $8::bigint::numeric / 1000000, $9::bigint::numeric / 1000000,\n                $10, $11::bigint::numeric / 1000000, $12::bigint::numeric / 1000000,\n                $13::bigint::numeric / 1000000, $14::bigint::numeric / 1000000,\n                $15, $16, $17, $18::bigint::numeric / 1000000000000, $19,\n                $21, FALSE, TRUE, NOW()\n            )\n            ON CONFLICT (model_id) DO UPDATE SET\n                vendor = EXCLUDED.vendor,\n                name = EXCLUDED.name,\n                supports_tools = EXCLUDED.supports_tools,\n                context_length = EXCLUDED.context_length,\n                prompt_usd_per_mtok = EXCLUDED.prompt_usd_per_mtok,\n                completion_usd_per_mtok = EXCLUDED.completion_usd_per_mtok,\n                cache_read_usd_per_mtok = EXCLUDED.cache_read_usd_per_mtok,\n                cache_write_usd_per_mtok = EXCLUDED.cache_write_usd_per_mtok,\n                long_threshold_tokens = EXCLUDED.long_threshold_tokens,\n                long_prompt_usd_per_mtok = EXCLUDED.long_prompt_usd_per_mtok,\n                long_completion_usd_per_mtok = EXCLUDED.long_completion_usd_per_mtok,\n                long_cache_read_usd_per_mtok = EXCLUDED.long_cache_read_usd_per_mtok,\n                long_cache_write_usd_per_mtok = EXCLUDED.long_cache_write_usd_per_mtok,\n                price_endpoints = EXCLUDED.price_endpoints,\n                unbilled_charges = EXCLUDED.unbilled_charges,\n                message_cost_usd = EXCLUDED.message_cost_usd,\n                tier = EXCLUDED.tier,\n                provider_slugs = EXCLUDED.provider_slugs,\n                -- The refresh can only clear an allowance, never grant one.\n                allowed = ai_model_catalog.allowed AND $20,\n                listed = TRUE,\n                refreshed_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int8",
+        "Int4",
+        "Int4",
+        "TextArray",
+        "Int8",
+        "Text",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ce19c0e2a691557f209f08bcf4117e2e5a8db245cd5f1b59473df54b7b7ab99c"
+}

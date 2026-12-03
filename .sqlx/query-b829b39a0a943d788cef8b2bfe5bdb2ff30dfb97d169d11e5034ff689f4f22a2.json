@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE amalgament_ai_charge_batch\n            SET charged_at = NOW(), charged_minor = $2\n            WHERE id = $1 AND charged_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b829b39a0a943d788cef8b2bfe5bdb2ff30dfb97d169d11e5034ff689f4f22a2"
+}

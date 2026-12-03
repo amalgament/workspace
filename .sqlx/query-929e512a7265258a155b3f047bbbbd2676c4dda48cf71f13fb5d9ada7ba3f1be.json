@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO mcp_server_share_hidden (grantee_id, owner_id, server_url, hidden_at)\n                VALUES ($1, $2, $3, $4)\n                ON CONFLICT (grantee_id, owner_id, server_url) DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "929e512a7265258a155b3f047bbbbd2676c4dda48cf71f13fb5d9ada7ba3f1be"
+}

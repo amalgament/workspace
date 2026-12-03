@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.sha FROM code_commits c JOIN code_projects p ON p.id = c.project_id WHERE p.team_id = $1 AND p.id = $2 AND p.deleted_at IS NULL AND c.branch = $3 ORDER BY c.created_at DESC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sha",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6ef919457b8d9ce108a737575e5694e5decbe1ed06e1619f7ad7ffc7bb131270"
+}

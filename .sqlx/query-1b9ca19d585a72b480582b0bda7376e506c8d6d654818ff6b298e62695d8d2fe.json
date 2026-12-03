@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE property_definitions SET specific_entity_type = 'CONTACT', updated_at = now() WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b9ca19d585a72b480582b0bda7376e506c8d6d654818ff6b298e62695d8d2fe"
+}

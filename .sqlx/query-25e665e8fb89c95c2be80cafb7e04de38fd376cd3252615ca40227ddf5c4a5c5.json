@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_runs SET crm_writes = crm_writes + 1 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25e665e8fb89c95c2be80cafb7e04de38fd376cd3252615ca40227ddf5c4a5c5"
+}

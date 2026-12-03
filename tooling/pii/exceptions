@@ -1,0 +1,87 @@
+# Allowlist for tooling/pii/scan.py.
+#
+# Only humans add entries here, unless they ask an agent to. Each non-comment
+# line is one exception:
+#
+#   customer@example-corp.com          exact finding, any file
+#   crates/foo/src/lib.rs:555-0100     finding in that path only
+#   @example-corp.com                  any email at that domain
+#
+# Prefer placeholders (customer@example.com) over exceptions.
+
+# 2026-11-15 AI release: exact path/value exceptions for synthetic test fixtures.
+# Reviewed against production base 5a0de4cfb; no domain-wide exception.
+apps/web/src/features/workspace-switcher/core/businesses.test.ts:someone@support.amalgament.com
+crates/composio_fake/fixtures/gohighlevel.json:+12015550102
+crates/composio_fake/fixtures/gohighlevel.json:+12015550105
+crates/composio_fake/fixtures/gohighlevel.json:+12015550108
+crates/composio_fake/fixtures/gohighlevel.json:+12015550111
+crates/composio_fake/fixtures/gohighlevel.json:+12015550114
+crates/composio_fake/fixtures/gohighlevel.json:+12015550117
+crates/composio_fake/fixtures/gohighlevel.json:+12015550120
+crates/composio_fake/fixtures/gohighlevel.json:+12015550123
+crates/composio_fake/fixtures/gohighlevel.json:+12015550126
+crates/composio_fake/fixtures/gohighlevel.json:+12015550129
+crates/composio_fake/fixtures/gohighlevel.json:+12015550132
+crates/composio_fake/fixtures/gohighlevel.json:+12015550135
+crates/composio_fake/fixtures/gohighlevel.json:+12015550138
+crates/composio_fake/fixtures/gohighlevel.json:+12015550141
+crates/composio_fake/fixtures/gohighlevel.json:+12015550144
+crates/composio_fake/fixtures/gohighlevel.json:+12015550147
+crates/composio_fake/fixtures/gohighlevel.json:+12015550150
+crates/composio_fake/fixtures/gohighlevel.json:+12015550152
+crates/composio_fake/fixtures/gohighlevel.json:+12015550153
+crates/composio_fake/fixtures/gohighlevel.json:+12015550154
+crates/composio_fake/fixtures/gohighlevel.json:+12015550155
+crates/composio_fake/fixtures/gohighlevel.json:+12015550156
+crates/composio_fake/fixtures/gohighlevel.json:+12015550157
+crates/composio_fake/fixtures/gohighlevel.json:+12015550158
+crates/composio_fake/fixtures/gohighlevel.json:+12015550159
+crates/composio_fake/fixtures/hubspot.json:+12015550102
+crates/composio_fake/fixtures/hubspot.json:+12015550105
+crates/composio_fake/fixtures/hubspot.json:+12015550108
+crates/composio_fake/fixtures/hubspot.json:+12015550111
+crates/composio_fake/fixtures/hubspot.json:+12015550114
+crates/composio_fake/fixtures/hubspot.json:+12015550117
+crates/composio_fake/fixtures/hubspot.json:+12015550120
+crates/composio_fake/fixtures/hubspot.json:+12015550123
+crates/composio_fake/fixtures/hubspot.json:+12015550126
+crates/composio_fake/fixtures/hubspot.json:+12015550129
+crates/composio_fake/fixtures/hubspot.json:+12015550132
+crates/composio_fake/fixtures/hubspot.json:+12015550135
+crates/composio_fake/fixtures/hubspot.json:+12015550138
+crates/composio_fake/fixtures/hubspot.json:+12015550141
+crates/composio_fake/fixtures/hubspot.json:+12015550144
+crates/composio_fake/fixtures/hubspot.json:+12015550147
+crates/composio_fake/fixtures/hubspot.json:+12015550150
+crates/composio_fake/fixtures/hubspot.json:+12015550152
+crates/composio_fake/fixtures/hubspot.json:+12015550153
+crates/composio_fake/fixtures/hubspot.json:+12015550154
+crates/composio_fake/fixtures/hubspot.json:+12015550155
+crates/composio_fake/fixtures/hubspot.json:+12015550156
+crates/composio_fake/fixtures/hubspot.json:+12015550157
+crates/composio_fake/fixtures/hubspot.json:+12015550158
+crates/composio_fake/fixtures/hubspot.json:+12015550159
+crates/crm/src/domain/crm_transfer/test.rs:jane@gmail.com
+crates/crm/src/domain/crm_transfer/test.rs:raj@beta.io
+crates/crm/src/domain/dnd/outside/test.rs:+15550100001
+crates/crm/src/domain/dnd/test.rs:+15550100001
+crates/crm/src/outbound/dnd/test.rs:(555) 010-0001
+crates/import/src/domain/service/crm_workspace/test.rs:+15550100
+crates/invite_email/src/test.rs:alice@acme.com
+crates/workspace_workers/fixtures/teams.sql:alice@test.com
+crates/workspace_workers/fixtures/teams.sql:bob@test.com
+crates/workspace_workers/fixtures/teams.sql:carol@test.com
+crates/workspace_workers/fixtures/teams.sql:dana@test.com
+crates/workspace_workers/fixtures/teams.sql:sam@test.com
+crates/workspace_workers/src/inbound/run_router/test.rs:alice@test.com
+crates/workspace_workers/src/outbound/pg_run_repo/test.rs:alice@test.com
+crates/workspace_workers/src/outbound/pg_run_repo/test.rs:bob@test.com
+crates/workspace_workers/src/outbound/pg_run_repo/test.rs:carol@test.com
+crates/workspace_workers/src/outbound/pg_run_repo/test.rs:sam@test.com
+crates/workspace_workers/src/outbound/run_tokens/test.rs:alice@test.com
+services/agent_harness_service/src/workers/test.rs:alice@test.com
+services/document_storage_service/src/external_chat.rs:+15550100001
+services/document_storage_service/src/external_chat.rs:15550100001@s.whatsapp.net
+# Preserve the pinned upstream API specification verbatim.
+crates/incus_client/spec/rest-api.yaml:lxc-devel@lists.linuxcontainers.org

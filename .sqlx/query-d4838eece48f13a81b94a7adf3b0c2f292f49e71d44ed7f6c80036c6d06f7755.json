@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_slice SET armed = true WHERE slice_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d4838eece48f13a81b94a7adf3b0c2f292f49e71d44ed7f6c80036c6d06f7755"
+}

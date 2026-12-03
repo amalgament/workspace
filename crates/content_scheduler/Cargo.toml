@@ -1,0 +1,44 @@
+[package]
+edition = "2024"
+name = "content_scheduler"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# The AI and MCP tools.
+ai_tools = ["dep:ai_toolset", "dep:anyhow", "dep:schemars"]
+# The /content HTTP routes.
+axum = ["dep:axum", "dep:macro_authorization"]
+# Postgres persistence and the connected-app adapters.
+postgres = ["dep:sqlx", "dep:pipedream_mcp", "dep:ai_toolset", "dep:anyhow"]
+
+[dependencies]
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true }
+axum = { workspace = true, optional = true }
+chrono = { workspace = true, features = ["serde"] }
+chrono-tz = { workspace = true }
+macro_authorization = { path = "../macro_authorization", default-features = false, features = [
+  "axum",
+], optional = true }
+macro_user_id = { path = "../macro_user_id" }
+pipedream_mcp = { path = "../pipedream_mcp", optional = true }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, optional = true }
+strum = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+http = { workspace = true }
+macro_db_migrator = { path = "../macro_db_migrator" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

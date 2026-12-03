@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH due AS (\n            SELECT p.link_id FROM email_link_sync_policy p\n            JOIN email_links l ON l.id = p.link_id\n            JOIN email_link_composio_accounts a ON a.link_id = p.link_id AND a.toolkit = 'gmail'\n            WHERE p.paused_reason IS NULL AND p.next_poll_at <= now()\n              AND l.provider = 'GMAIL' AND l.is_sync_active AND NOT l.needs_reauth\n              AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL\n            ORDER BY p.next_poll_at\n            LIMIT $1\n            FOR UPDATE OF p SKIP LOCKED\n        )\n        UPDATE email_link_sync_policy p SET next_poll_at = now() + make_interval(secs => $2)\n        FROM due WHERE p.link_id = due.link_id\n        RETURNING p.link_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "link_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "fb7ae5ce0604b531354d93dfd3275449f37f31a7efdeb9940b86bf709147ee52"
+}

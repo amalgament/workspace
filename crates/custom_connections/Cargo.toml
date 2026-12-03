@@ -1,0 +1,61 @@
+[package]
+edition = "2024"
+name = "custom_connections"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# AI tool: start a custom connection without ever handling its login.
+ai_tools = ["dep:ai_toolset", "dep:anyhow", "dep:schemars"]
+# The outside call, over reqwest with a public-address-only resolver.
+http = ["dep:reqwest", "dep:futures", "dep:tokio"]
+# Axum HTTP router for team owners and admins.
+inbound = ["dep:axum", "dep:macro_authorization", "dep:utoipa"]
+# Logins sealed under a KMS envelope (production).
+kms = ["dep:aes-gcm", "dep:aws-sdk-kms"]
+# Postgres persistence, and the AES-256-GCM sealer for tests and local runs.
+postgres = ["dep:sqlx", "dep:aes-gcm"]
+
+[dependencies]
+aes-gcm = { workspace = true, optional = true }
+aho-corasick = { workspace = true }
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true }
+aws-sdk-kms = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+crm = { path = "../crm", default-features = false, features = ["dnd"] }
+entity_access = { path = "../entity_access", default-features = false, features = ["ports"] }
+futures = { workspace = true, optional = true }
+hex = { workspace = true }
+hmac = { workspace = true }
+macro_authorization = { path = "../macro_authorization", optional = true, default-features = false, features = ["axum"] }
+macro_user_id = { path = "../macro_user_id" }
+reqwest = { workspace = true, optional = true, features = ["stream"] }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true, optional = true }
+strum = { workspace = true, features = ["derive"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true, features = ["net", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }
+zeroize = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+futures = { workspace = true }
+entity_access = { path = "../entity_access", default-features = false, features = ["outbound"] }
+macro_db_migrator = { path = "../macro_db_migrator" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }
+tower = { workspace = true }
+tracing-subscriber = { workspace = true }
+wiremock = { workspace = true }

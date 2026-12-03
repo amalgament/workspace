@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO database_column_protections (column_id, capability) VALUES ($1, 'change_type')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aca6195a24f22a1340c59179d08f119b1497c2691c9a66ef8be37199c4c40dbb"
+}

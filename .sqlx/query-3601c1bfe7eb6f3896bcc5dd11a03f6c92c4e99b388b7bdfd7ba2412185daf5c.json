@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO amalgament_expected_account (fusionauth_user_id, email, expected_at)\n         VALUES ($1, lower($2), now())\n         ON CONFLICT (fusionauth_user_id)\n         DO UPDATE SET email = EXCLUDED.email, expected_at = EXCLUDED.expected_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3601c1bfe7eb6f3896bcc5dd11a03f6c92c4e99b388b7bdfd7ba2412185daf5c"
+}

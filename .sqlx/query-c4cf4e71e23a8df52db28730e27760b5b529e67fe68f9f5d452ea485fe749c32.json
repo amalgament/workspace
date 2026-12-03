@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sandbox_time_stretch\n               SET stopped_at = $2, stop_reason = $3, billed_minutes = $4\n               WHERE run_id = $1 AND stopped_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c4cf4e71e23a8df52db28730e27760b5b529e67fe68f9f5d452ea485fe749c32"
+}

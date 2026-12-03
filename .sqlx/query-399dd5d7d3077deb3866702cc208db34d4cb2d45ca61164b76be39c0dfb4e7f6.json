@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, share_id, owner_id, server_url, grantee_id, tool, read_only, outcome,\n                used_at\n            FROM mcp_server_share_uses\n            WHERE owner_id = $1 AND server_url = $2\n            ORDER BY used_at DESC, id DESC\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "share_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "server_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "grantee_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "tool",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "read_only",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "outcome",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "used_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "399dd5d7d3077deb3866702cc208db34d4cb2d45ca61164b76be39c0dfb4e7f6"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM app_publication_visitors WHERE publication_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71165ebe4de9d041d7199931a3b36fc0815a92fec03b02bb8baaa8d607753fb0"
+}

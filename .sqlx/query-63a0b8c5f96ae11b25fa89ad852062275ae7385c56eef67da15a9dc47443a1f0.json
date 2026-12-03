@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_link_composio_accounts SET status = 'needs_reauth' WHERE link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "63a0b8c5f96ae11b25fa89ad852062275ae7385c56eef67da15a9dc47443a1f0"
+}

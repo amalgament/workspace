@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT c.team_id AS \"team_id!\" FROM crm_contact_emails e\n               JOIN crm_contacts c ON c.id = e.contact_id\n               WHERE e.email = $2 AND c.team_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "team_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5cc9d74c6a02f87ccccb2f0fb9fee08b74ca206bd520207d07de67cc5a34290d"
+}

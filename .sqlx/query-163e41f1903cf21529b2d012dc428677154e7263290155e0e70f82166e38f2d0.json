@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE research_batch SET state = 'armed' WHERE batch_id = $1 AND state = 'held'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "163e41f1903cf21529b2d012dc428677154e7263290155e0e70f82166e38f2d0"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE connection_shares SET revoked_at = $3\n            WHERE id = $1 AND owner_id = $2 AND revoked_at IS NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "034bae042723b05ea0b371e208687e2c031c58e7f54ae5307ff56b920917af9d"
+}

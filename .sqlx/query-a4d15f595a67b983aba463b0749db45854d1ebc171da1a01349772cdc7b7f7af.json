@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT CASE WHEN $3\n                       THEN EXISTS (SELECT 1 FROM crm_companies WHERE id = $1 AND team_id = $2)\n                       ELSE EXISTS (SELECT 1 FROM crm_contacts WHERE id = $1 AND team_id = $2)\n                   END AS \"allowed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a4d15f595a67b983aba463b0749db45854d1ebc171da1a01349772cdc7b7f7af"
+}

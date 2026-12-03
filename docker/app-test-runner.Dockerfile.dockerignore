@@ -1,0 +1,9 @@
+# The app test runner needs only its own package and the web app's
+# frame-building code (docker/app-test-runner.Dockerfile).
+*
+!services/app-test-runner/package.json
+!services/app-test-runner/bun.lock
+!services/app-test-runner/src
+!apps/web/src/features/block-app/core/srcdoc.ts
+!apps/web/src/features/block-app/core/protocol.ts
+!apps/web/src/features/block-app/core/sha256.ts

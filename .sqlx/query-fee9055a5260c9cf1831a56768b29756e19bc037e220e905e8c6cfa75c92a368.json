@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE scheduled_action_event_run SET execution_record_id = $3\n        WHERE action_id = $1 AND event_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fee9055a5260c9cf1831a56768b29756e19bc037e220e905e8c6cfa75c92a368"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT ea.access_level::text\n           FROM entity_access ea\n           JOIN dashboard_entities d ON d.id = ea.entity_id\n           WHERE ea.entity_id = $1 AND ea.entity_type = 'dashboard' AND ea.source_id = ANY($2)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "access_level",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "09039c3de777a15fc695e93f089470153fba5fbaa492c869b8487eae154773bb"
+}

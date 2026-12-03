@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, worker_id, version, team_id, run_as, trigger, routine_id, profile, status,\n                    input, result, error, logs, truncated, api_calls, created_at, finished_at,\n                    duration_ms\n             FROM worker_runs\n             WHERE worker_id = $1 AND ($2::TEXT IS NULL OR run_as = $2)\n             ORDER BY created_at DESC\n             LIMIT $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "worker_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "version",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "run_as",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "trigger",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "routine_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "profile",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "input",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 10,
+        "name": "result",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 11,
+        "name": "error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "logs",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "truncated",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "api_calls",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "finished_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "duration_ms",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "6669ff1173a807a4b024c0e9269aeb620f2322d1f20cbbffee00195a728202f0"
+}

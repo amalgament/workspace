@@ -1,0 +1,575 @@
+# The Amalgament single-host deployment (docs/amalgament-self-host.md).
+#
+#   docker compose -f infra/amalgament/compose.yml up -d
+#
+# Inputs, all outside the repository:
+#   AMALGAMENT_ENV_DIR       rendered env files (generate.py render), tmpfs, 0600
+#   AMALGAMENT_BINARIES_DIR  release binaries (dereferenced copy of the nix build)
+#   AMALGAMENT_WEB_DIR       the web build, served at /app
+#   AMALGAMENT_KICKSTART_DIR FusionAuth kickstart.json
+#   AMALGAMENT_PG_WORK_DIR   dump files for backup.sh, restore.sh and the cutover
+# Postgres is Neon or the `postgres` service below (settings database.mode,
+# docs/amalgament-host-postgres.md); S3/SQS/DynamoDB/SES/KMS/Secrets Manager are
+# AWS, reached with the instance role. Only the edge publishes ports.
+#
+# Instance metadata: only the services with an `ipv4_address` (the Rust
+# services that call AWS) may reach 169.254.169.254; imds-guard.sh rejects
+# everyone else. A new service that calls AWS needs an address in
+# 10.250.0.0/27. Every service drops NET_RAW, so none can forge another's
+# source address on the bridge.
+name: amalgament
+
+x-logging: &logging
+  # No raw sockets: a container with NET_RAW could forge an allowed source
+  # address and reach the instance metadata (imds-guard.sh).
+  cap_drop: [NET_RAW]
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+# Rust services: the runtime image with the binaries mounted, as the local
+# stack does (tooling/xtask/crates/xtask_local/src/local/gen_compose.rs).
+x-rust: &rust
+  <<: *logging
+  image: amalgament-runtime:prod
+  # Every service with a bind mount from the install tree carries this label
+  # (setup-host.sh checks it): an install swaps /opt/amalgament/{bin,src,web},
+  # the ID changes, and compose recreates exactly these containers instead of
+  # leaving them on the old files.
+  labels:
+    amalgament.install-tree: ${AMALGAMENT_INSTALL_ID:-unset}
+  build:
+    context: ../..
+    dockerfile: docker/Dockerfile.runtime
+  restart: unless-stopped
+  volumes:
+    - ${AMALGAMENT_BINARIES_DIR:-/opt/amalgament/bin}:/app/out:ro
+    # The binaries link the Nix dynamic linker and libraries at their store
+    # paths (setup-host.sh installs that runtime closure on the host).
+    - /nix/store:/nix/store:ro
+  depends_on:
+    kafka:
+      condition: service_healthy
+    redis:
+      condition: service_started
+    postgres:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 30s
+
+# Rust services that call the authentication service start after it is
+# healthy. Their reqwest client once cached the "no such name" answer it got
+# before that container had a DNS name, and failed every call for an hour;
+# the client no longer caches, and this keeps them from starting early on a
+# full `compose up`. A Docker daemon restart still starts containers in any
+# order, so the clients must not rely on it.
+x-after-auth: &after-auth
+  kafka: { condition: service_healthy }
+  redis: { condition: service_started }
+  postgres: { condition: service_healthy }
+  authentication-service: { condition: service_healthy }
+
+services:
+  # ── Edge ──────────────────────────────────────────────────────────────────
+  edge:
+    <<: *logging
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    labels:
+      amalgament.install-tree: ${AMALGAMENT_INSTALL_ID:-unset}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      AMALGAMENT_SITE: ${AMALGAMENT_SITE:-console.amalgament.com}
+      AMALGAMENT_AUTH_SITE: ${AMALGAMENT_AUTH_SITE:-login.amalgament.com}
+    # SYNC_UPSTREAM, from settings (generate.py).
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/edge.env", required: true }]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${AMALGAMENT_WEB_DIR:-/opt/amalgament/web}:/srv/frontend:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [internal]
+
+  # ── Rust services ─────────────────────────────────────────────────────────
+  authentication-service:
+    <<: *rust
+    command: ["/app/out/authentication_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/authentication-service.env", required: true }]
+    depends_on:
+      kafka: { condition: service_healthy }
+      redis: { condition: service_started }
+      postgres: { condition: service_healthy }
+      fusionauth: { condition: service_healthy }
+    # The x-rust check, polled every 2 s while starting so the services that
+    # wait on it start as soon as it answers.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    networks:
+      internal: { ipv4_address: 10.250.0.10 }
+      stores: {}
+
+  connection_gateway:
+    <<: *rust
+    command: ["/app/out/connection_gateway_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/connection_gateway.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.11, aliases: [connection-gateway] }
+      stores: {}
+
+  contacts_service:
+    <<: *rust
+    command: ["/app/out/contacts_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/contacts_service.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.12, aliases: [contacts-service] }
+      stores: {}
+
+  document_storage_service:
+    <<: *rust
+    command: ["/app/out/document_storage_service"]
+    depends_on: *after-auth
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/document_storage_service.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.13, aliases: [document-storage-service] }
+      stores: {}
+
+  # S3 ObjectCreated (via SNS -> SQS) consumer; upstream runs this as a Lambda.
+  document_upload_finalizer:
+    <<: *rust
+    command: ["/app/out/document_upload_finalizer_local_worker"]
+    depends_on: *after-auth
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/document_upload_finalizer.env", required: true }]
+    healthcheck: { disable: true }
+    networks:
+      internal: { ipv4_address: 10.250.0.14 }
+      stores: {}
+
+  email_service:
+    <<: *rust
+    command: ["/app/out/email_service"]
+    depends_on: *after-auth
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/email_service.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.15, aliases: [email-service] }
+      stores: {}
+
+  email_pubsub_workers:
+    <<: *rust
+    command: ["/app/out/pubsub_workers"]
+    depends_on: *after-auth
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/email_pubsub_workers.env", required: true }]
+    healthcheck: { disable: true }
+    networks:
+      internal: { ipv4_address: 10.250.0.16 }
+      stores: {}
+
+  calendar_service:
+    <<: *rust
+    command: ["/app/out/calendar_service"]
+    depends_on: *after-auth
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/calendar_service.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.17, aliases: [calendar-service] }
+      stores: {}
+
+  notification_service:
+    <<: *rust
+    command: ["/app/out/notification_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/notification_service.env", required: true }]
+    networks:
+      internal: { ipv4_address: 10.250.0.18, aliases: [notification-service] }
+      stores: {}
+
+  search_processing_service:
+    <<: *rust
+    command: ["/app/out/search_processing_service"]
+    # A binary built with the default `pdf` feature refuses to start without
+    # ./pdfium-lib/linux/libpdfium.so (it crash-looped for a day on 04027db63,
+    # which silently stopped all search indexing). The library ships in the
+    # source tree; the list repeats the shared mounts because a YAML merge
+    # replaces lists.
+    volumes:
+      - ${AMALGAMENT_BINARIES_DIR:-/opt/amalgament/bin}:/app/out:ro
+      - /nix/store:/nix/store:ro
+      - ../../services/search_processing_service/pdfium-lib:/app/pdfium-lib:ro
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/search_processing_service.env", required: true }]
+    depends_on:
+      <<: *after-auth
+      opensearch: { condition: service_healthy }
+    networks:
+      internal: { ipv4_address: 10.250.0.19, aliases: [search-processing-service] }
+      stores: {}
+
+  static_file_service:
+    <<: *rust
+    command: ["/app/out/static_file_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/static_file_service.env", required: true }]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      internal: { ipv4_address: 10.250.0.20, aliases: [static-file-service] }
+      stores: {}
+
+  unfurl_service:
+    <<: *rust
+    command: ["/app/out/unfurl_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/unfurl_service.env", required: true }]
+    networks:
+      internal: { aliases: [unfurl-service] }
+
+  # Fetches user-supplied URLs, so it gets no instance role: not pinned in
+  # the metadata range, and its JWT secrets are rendered values.
+  image_proxy_service:
+    <<: *rust
+    command: ["/app/out/image_proxy_service"]
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/image_proxy_service.env", required: true }]
+    networks:
+      internal: { aliases: [image-proxy-service] }
+
+  # No Docker socket: DEV_DANGEROUS_LOCAL_CONTAINERS is refused outside local.
+  agent_harness_service:
+    <<: *rust
+    command: ["/app/out/agent_harness_service"]
+    depends_on: *after-auth
+    # The x-rust mounts, plus the directory agent teammates' repos would live
+    # in (REPO_STORAGE_ROOT). Agent teammates are off, but the harness
+    # refuses to start unless the directory exists.
+    volumes:
+      - ${AMALGAMENT_BINARIES_DIR:-/opt/amalgament/bin}:/app/out:ro
+      - /nix/store:/nix/store:ro
+      - agent_git_repos:/var/lib/amalgament/agent-git
+      # The app test runner's socket (TestApp); the harness connects, the
+      # runner listens. Nothing else is in this volume.
+      - app_test_socket:/run/app-tests
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/agent_harness_service.env", required: true }]
+    healthcheck: { disable: true }
+    networks:
+      internal: { ipv4_address: 10.250.0.22, aliases: [agent-harness-service] }
+      stores: {}
+
+  # ── Bun / workerd services ────────────────────────────────────────────────
+  websocket_service:
+    <<: *logging
+    image: amalgament-websocket-service:prod
+    build:
+      context: ../..
+      dockerfile: docker/websocket-service.Dockerfile
+    restart: unless-stopped
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/websocket_service.env", required: true }]
+    networks:
+      internal: { aliases: [websocket-service] }
+
+  lexical_service:
+    <<: *logging
+    image: amalgament-lexical-service:prod
+    build:
+      context: ../..
+      dockerfile: docker/lexical-service.Dockerfile
+      args:
+        # Build-time only: the @macro-inc npm scope. Pass it from the shell;
+        # never commit it.
+        GITHUB_PACKAGES_TOKEN: ${GITHUB_PACKAGES_TOKEN:-}
+    restart: unless-stopped
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/lexical_service.env", required: true }]
+    networks:
+      internal: { aliases: [lexical-service] }
+
+  # sync-service under `wrangler dev --local` (workerd), as the local stack
+  # runs it; Durable Object, D1 and KV state persist in sync_state. See
+  # "Cloudflare-side services" in docs/amalgament-self-host.md before relying
+  # on this. Production sets settings.sync_service_url to the deployed worker
+  # (services/sync-service wrangler.toml [env.amalgament]) and runs without the
+  # `workerd` profile.
+  sync_service:
+    <<: *logging
+    profiles: [workerd]
+    image: amalgament-sync-service:prod
+    build:
+      context: ../..
+      dockerfile: docker/sync-service.Dockerfile
+    restart: unless-stopped
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/sync_service.env", required: true }]
+    volumes:
+      - sync_state:/app/.wrangler/state
+    networks:
+      internal: { aliases: [sync-service] }
+
+  # AI editing worker. Same workerd caveat. Three states, chosen by settings
+  # `ai_editing` (generate.py) and checked by setup-host.sh:
+  #   off         (default) the `ai-editing` profile is not enabled, the
+  #               worker does not run, and the AI is offered no tool that
+  #               needs it.
+  #   mechanical  the profile is enabled and the worker runs with
+  #               AI_EDITING_LLM_ROUTES=off: POST /edit and the canvas edit
+  #               action answer a fixed refusal, and its env file holds no
+  #               provider key. The routes left run no model (canvas read,
+  #               render and apply, spreadsheets, Word documents, comment
+  #               marks, form edits), so nothing here needs a credit hold.
+  #   full        refused by setup-host.sh: the two model routes call OpenAI
+  #               and Anthropic on our keys with only a document-token check,
+  #               no prepaid-credit reservation and no usage record.
+  # In every state the Caddyfile answers 404 for /ai-editing: only the
+  # harness reaches the worker, over the internal network. It publishes no
+  # port.
+  ai_editing_worker:
+    <<: *logging
+    profiles: [ai-editing]
+    image: amalgament-ai-editing-worker:prod
+    build:
+      context: ../..
+      dockerfile: docker/ai-editing-worker.Dockerfile
+    restart: unless-stopped
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/ai_editing_worker.env", required: true }]
+    networks:
+      internal: { aliases: [ai-editing-worker] }
+
+  # ── App test runner ───────────────────────────────────────────────────────
+  # The app test runner (services/app-test-runner): headless Chromium that
+  # runs one TestApp run at a time for the harness's AI tools and kills its
+  # browser after each. It holds no secrets (no env file) and has no network
+  # at all: the harness reaches it over a Unix socket on the app_test_socket
+  # volume, so a compromised browser can reach no service (the harness
+  # included), no outside host and no instance metadata. Every request the
+  # app makes is refused inside the browser too; the app's bridge calls go
+  # back to the harness over the run's own socket.
+  app_test_runner:
+    <<: *logging
+    image: amalgament-app-test-runner:prod
+    build:
+      context: ../..
+      dockerfile: docker/app-test-runner.Dockerfile
+    restart: unless-stopped
+    init: true
+    mem_limit: 1g
+    memswap_limit: 1g
+    pids_limit: 512
+    shm_size: 256m
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    network_mode: none
+    volumes:
+      - app_test_socket:/run/app-tests
+    environment:
+      APP_TEST_SOCKET: /run/app-tests/runner.sock
+      HOME: /tmp
+
+  # ── Infra ─────────────────────────────────────────────────────────────────
+  kafka:
+    <<: *logging
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_LOG_RETENTION_HOURS: 168
+      # Fixed per deployment; changing it on an existing volume breaks KRaft.
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-QW1hbGdhbWVudFByb2Qx}
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks: [stores]
+
+  opensearch:
+    <<: *logging
+    image: amalgament-opensearch:3.5.0
+    build:
+      context: ../local/opensearch
+    restart: unless-stopped
+    environment:
+      cluster.name: amalgament
+      discovery.type: single-node
+      node.name: opensearch
+      # Not published; reachable only on the stores network.
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: ${OPENSEARCH_JAVA_OPTS:--Xms1g -Xmx1g}
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    healthcheck:
+      test: curl --fail --silent --output /dev/null http://localhost:9200/
+      interval: 10s
+      retries: 60
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+    networks: [stores]
+
+  redis:
+    <<: *logging
+    # Plain Redis, as upstream production (ElastiCache): no module commands
+    # (FT.*, JSON.*) appear in crates/ or services/.
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # requirepass from redis.env (Secrets Manager redis-password), written to
+    # a config file inside the container so it is never a process argument;
+    # the image's entrypoint then drops to the redis user as usual.
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/redis.env", required: true }]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        rm -f /tmp/redis.conf && umask 077 && printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        && chown redis /tmp/redis.conf
+        && exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - redis_data:/data
+    networks: [stores]
+
+  # macrodb and fusionauth in host database mode. It runs in both modes, so
+  # roles exist before the cutover restores into it (setup-host.sh runs
+  # postgres/init.sh every time). pgvector's image: macrodb needs `vector`.
+  # PG 18 as the local stack, and no older than Neon, so its pg_dump reads
+  # Neon. Not published; the services reach postgres:5432 on `internal`.
+  # Sized for 16 GB shared with everything else: 1 GB shared buffers, a 4 GB
+  # cap. max_connections covers the services' pool maxima in prod mode
+  # (about 390: document storage 50 + 50 read pool on the same URL, search
+  # processing 70, pubsub workers 40, notification 30, contacts 30, harness 30,
+  # auth 25, email 20, calendar 20, connection gateway 20, finalizer 5), plus
+  # FusionAuth, migrations and backups.
+  postgres:
+    <<: *logging
+    image: pgvector/pgvector:0.8.7-pg18-bookworm@sha256:c29f30688a9ad961691bdf0ec1650717cc132a5814619d80f80463d6e4c42e47
+    restart: unless-stopped
+    labels:
+      amalgament.install-tree: ${AMALGAMENT_INSTALL_ID:-unset}
+    # POSTGRES_PASSWORD (first start only) and the two role passwords init.sh sets.
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/postgres.env", required: true }]
+    command:
+      - postgres
+      - -c
+      - max_connections=500
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_wal_size=2GB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=2000
+    mem_limit: 4g
+    shm_size: 512m
+    stop_grace_period: 60s
+    # Over TCP: during first-start init the server listens only on its socket,
+    # so this stays unhealthy until init.sh has run.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    volumes:
+      # PG 18 images keep PGDATA in a versioned subdirectory of this path.
+      - postgres_data:/var/lib/postgresql
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-amalgament.sh:ro
+      - ./postgres:/amalgament:ro
+      - ${AMALGAMENT_PG_WORK_DIR:-/var/lib/amalgament/pg-work}:/work
+    networks: [internal]
+
+  # FusionAuth's database is Neon or the postgres service (fusionauth.env, by
+  # settings database.mode). Its first start creates the schema and applies
+  # the kickstart; see the self-host doc.
+  fusionauth:
+    <<: *logging
+    image: fusionauth/fusionauth-app:1.62.1
+    labels:
+      amalgament.install-tree: ${AMALGAMENT_INSTALL_ID:-unset}
+    init: true
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    env_file: [{ path: "${AMALGAMENT_ENV_DIR:-/run/amalgament/env}/fusionauth.env", required: true }]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9011/api/status | grep -q '\"status\":\"Ok\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    volumes:
+      - fusionauth_config:/usr/local/fusionauth/config
+      - ${AMALGAMENT_KICKSTART_DIR:-/opt/amalgament/kickstart}:/usr/local/fusionauth/kickstart:ro
+    networks: [internal]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  kafka_data:
+  opensearch_data:
+  redis_data:
+  fusionauth_config:
+  sync_state:
+  postgres_data:
+  agent_git_repos:
+  app_test_socket:
+
+# Fixed subnet and bridge name for the metadata guard (imds-guard.sh): the
+# services that call AWS with the instance role hold fixed addresses in
+# 10.250.0.0/27, outside ip_range, so no other container can be given one.
+# Only those addresses on amg-internal may reach 169.254.169.254. Changing
+# the subnet or bridge name needs the network recreated (setup-host.sh does
+# it, with --yes).
+networks:
+  internal:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: amg-internal
+    ipam:
+      config:
+        - subnet: 10.250.0.0/24
+          ip_range: 10.250.0.128/25
+          gateway: 10.250.0.1
+  # Kafka, OpenSearch and Redis only (review finding). The services that fetch
+  # arbitrary URLs for users (unfurl, image proxy), the edge and the non-Rust
+  # services are not on it, so a request forged through them cannot reach a
+  # store. Every other Rust service joins both networks.
+  stores:
+    driver: bridge
+    internal: true

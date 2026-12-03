@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_connection_calls\n                (id, run_id, worker_id, run_as, app, action, read_only, outcome)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "18f7a04a80b49ab09f77e29d9e2e3b9f4feb266c0fff0b4d9ebe6c8c25f00b0e"
+}

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT changed.id AS \"id!\", changed.changed_at AS \"changed_at!\"\n        FROM (\n            SELECT\n                s.id,\n                GREATEST(\n                    s.created_at,\n                    s.modified_at,\n                    (\n                        SELECT MAX(l.created_at)\n                        FROM agent_session_log l\n                        WHERE l.agent_session_id = s.id\n                    )\n                ) AS changed_at\n            FROM agent_session s\n        ) changed\n        WHERE changed.changed_at >= $1\n          AND (\n              $2::timestamptz IS NULL\n              OR (changed.changed_at, changed.id) > ($2, $3::uuid)\n          )\n        ORDER BY changed.changed_at ASC, changed.id ASC\n        LIMIT $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "changed_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "31461450a334a157998becd74e2dc16f6d62266e5e8563ae4513f33fbd04a9e8"
+}

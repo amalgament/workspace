@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH unbatched AS (\n                SELECT usage.total, usage.request_id, usage.feature,\n                       usage.input_tokens + usage.cache_read_input_tokens\n                           + usage.cache_write_input_tokens + usage.output_tokens AS tokens\n                FROM ai_usage AS usage\n                JOIN amalgament_user_link AS ul ON ul.macro_user_id = usage.user_id\n                JOIN team_user AS tu ON tu.user_id = ul.macro_user_id\n                JOIN amalgament_team_link AS tl ON tl.macro_team_id = tu.team_id\n                WHERE tl.platform_org_id = $1\n                  AND usage.count_usage = TRUE\n                  AND usage.amalgament_charge_batch_id IS NULL\n                  -- Listed staff's own usage is never billed to the\n                  -- organization, so it never stands against its balance.\n                  AND NOT usage.amalgament_unbilled\n                  -- A prepaid message is already held on the platform; the\n                  -- charge batches skip it, so it is not pending here either.\n                  AND NOT EXISTS (\n                      SELECT 1 FROM ai_platform_attempt_funding AS funded\n                      WHERE funded.run_id = usage.request_id\n                  )\n                  -- Unpriced usage is held out of charges with its whole\n                  -- chat message (close_batch). It still counts here, so\n                  -- unpriced AI cannot run unchecked, but only for a day:\n                  -- held longer it would grow the estimate until the org's\n                  -- AI is refused. log_unpriced names it meanwhile.\n                  AND NOT EXISTS (\n                      SELECT 1 FROM ai_usage AS held\n                      WHERE (held.id = usage.id\n                             OR (usage.request_id IS NOT NULL AND held.request_id = usage.request_id))\n                        AND held.total IS NULL\n                        AND (held.input_tokens + held.output_tokens + held.cache_read_input_tokens\n                                 + held.cache_write_input_tokens > 0\n                             OR COALESCE(held.audio_seconds, 0) > 0)\n                        AND held.created_at < NOW() - interval '24 hours'\n                  )\n            ), open_batches AS (\n                SELECT id, cost_micros, writes, bulk_units, import_units, outside_calls,\n                       outside_premium_calls\n                FROM amalgament_ai_charge_batch\n                WHERE platform_org_id = $1 AND charged_at IS NULL\n            ), unbatched_actions AS (\n                SELECT writes, bulk_units, import_units, outside_calls, outside_premium_calls\n                FROM amalgament_agent_action\n                WHERE platform_org_id = $1 AND amalgament_charge_batch_id IS NULL\n                  -- An open action counts while its tool can still be running.\n                  AND (settled_at IS NOT NULL OR created_at >= NOW() - interval '15 minutes')\n            )\n            SELECT\n                ((SELECT COALESCE(SUM(CEIL(COALESCE(total, 0)::numeric * 1000000)), 0) FROM unbatched)\n                 + (SELECT COALESCE(SUM(cost_micros), 0) FROM open_batches))::bigint AS \"cost_micros!\",\n                ((SELECT COUNT(DISTINCT request_id) FROM unbatched WHERE feature = 'chat')\n                 + (SELECT COUNT(DISTINCT usage.request_id)\n                    FROM ai_usage AS usage\n                    JOIN open_batches AS b ON b.id = usage.amalgament_charge_batch_id\n                    WHERE usage.feature = 'chat'))::bigint AS \"messages!\",\n                ((SELECT COALESCE(SUM(tokens), 0) FROM unbatched WHERE feature = 'chat')\n                 + (SELECT COALESCE(SUM(usage.input_tokens + usage.cache_read_input_tokens\n                                        + usage.cache_write_input_tokens + usage.output_tokens), 0)\n                    FROM ai_usage AS usage\n                    JOIN open_batches AS b ON b.id = usage.amalgament_charge_batch_id\n                    WHERE usage.feature = 'chat'))::bigint AS \"tokens!\",\n                ((SELECT COALESCE(SUM(writes), 0) FROM unbatched_actions)\n                 + (SELECT COALESCE(SUM(writes), 0) FROM open_batches))::bigint AS \"writes!\",\n                ((SELECT COALESCE(SUM(bulk_units), 0) FROM unbatched_actions)\n                 + (SELECT COALESCE(SUM(bulk_units), 0) FROM open_batches))::bigint AS \"bulk_units!\",\n                ((SELECT COALESCE(SUM(import_units), 0) FROM unbatched_actions)\n                 + (SELECT COALESCE(SUM(import_units), 0) FROM open_batches))::bigint AS \"import_units!\",\n                ((SELECT COALESCE(SUM(outside_calls), 0) FROM unbatched_actions)\n                 + (SELECT COALESCE(SUM(outside_calls), 0) FROM open_batches))::bigint AS \"outside_calls!\",\n                ((SELECT COALESCE(SUM(outside_premium_calls), 0) FROM unbatched_actions)\n                 + (SELECT COALESCE(SUM(outside_premium_calls), 0) FROM open_batches))::bigint AS \"outside_premium_calls!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cost_micros!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "messages!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "tokens!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "writes!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "bulk_units!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "import_units!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "outside_calls!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "outside_premium_calls!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8ed175dfe47787bfef82c099acbddb2c5aeb6afa0fa227ddbd327c4e499eed55"
+}

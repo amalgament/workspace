@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action_event_run\n            SET event_context = jsonb_set(event_context, '{database_rows}', $3)\n            WHERE action_id = $1 AND event_id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9222211f4e2451f839a2fe3c4657b5f8a5c112455df052e6bdd328e05ee6820a"
+}

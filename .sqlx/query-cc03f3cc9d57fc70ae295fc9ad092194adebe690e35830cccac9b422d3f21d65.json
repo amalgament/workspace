@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE scheduled_action SET next_run_at = now()\n            WHERE trigger_type = 'date_column' AND enabled\n              AND trigger_config->>'table_id' = ANY($1)\n              AND (next_run_at IS NULL OR next_run_at > now())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc03f3cc9d57fc70ae295fc9ad092194adebe690e35830cccac9b422d3f21d65"
+}

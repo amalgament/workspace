@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT outside_calls, outside_free_used FROM amalgament_agent_action_day\n            WHERE platform_org_id = $1 AND day = $2\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "outside_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "outside_free_used",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d669cbad0a991d33e2302b5505f172c782c1029a0dd7e605cd2bfb6974eaec90"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_connection_calls SET outcome = $2, finished_at = now()\n             WHERE id = $1 AND outcome = 'pending'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea0f6d3e21256229e1c4e6cf7f2b68fd0a35594dffaa947bc06b82c10b7664e2"
+}

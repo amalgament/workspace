@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT 'openrouter/' || model_id AS \"route_id!\", provider_slugs, zdr\n            FROM ai_model_catalog\n            WHERE allowed AND listed AND supports_tools AND data_policy_ok\n              AND cardinality(unbilled_charges) = 0\n              AND cardinality(provider_slugs) > 0\n              AND refreshed_at >= NOW() - make_interval(secs => $1)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "route_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "provider_slugs",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 2,
+        "name": "zdr",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false
+    ]
+  },
+  "hash": "a60cb634ba45d4a949e9bce09c1505d577b0067358bc86339dc494268c113ec7"
+}

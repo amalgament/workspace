@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO crm_contact_dnd\n             (team_id, address_kind, address, channel, state, source, contact_id, updated_at)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n         ON CONFLICT (team_id, address_kind, address, channel) DO UPDATE\n         SET state = EXCLUDED.state, source = EXCLUDED.source,\n             contact_id = COALESCE(EXCLUDED.contact_id, crm_contact_dnd.contact_id),\n             updated_at = EXCLUDED.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9cf64785c8c2fd242fb5ed026b0cdddea5b560d4c485a2d60d785bd4025b09f7"
+}

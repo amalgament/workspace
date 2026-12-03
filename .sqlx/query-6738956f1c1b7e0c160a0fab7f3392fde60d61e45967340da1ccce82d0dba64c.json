@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO import_one_click_run (id, user_id, source, status)\n            VALUES ($1, $2, $3, 'running')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6738956f1c1b7e0c160a0fab7f3392fde60d61e45967340da1ccce82d0dba64c"
+}

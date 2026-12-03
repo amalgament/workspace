@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT event_context FROM scheduled_action_event_run\n            WHERE action_id = $1 AND event_id = $2 AND configuration_revision = $3 AND state = 'pending'\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "event_context",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6a96081ef3b2c6b28b5b9c18de5c2c38b839a038f4f81c0939dca025b950b910"
+}

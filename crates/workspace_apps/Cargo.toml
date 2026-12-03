@@ -1,0 +1,94 @@
+[package]
+edition = "2024"
+name = "workspace_apps"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+# AI tools to create, read and edit apps.
+ai_tools = ["dep:ai_toolset", "dep:anyhow", "dep:async-trait", "dep:schemars"]
+# The declared data apps reach, over the databases service.
+databases = [
+  "dep:contacts",
+  "dep:database_sql",
+  "dep:databases",
+  "dep:databases_sql",
+  "dep:models_permissions",
+  "dep:soup",
+]
+# Axum HTTP router.
+inbound = [
+  "dep:axum",
+  "dep:macro_authorization",
+  "dep:utoipa",
+  "entity_access/inbound",
+  "workspace_query/schema",
+]
+# Ask database owners to share with the team, through notifications.
+notifications = ["dep:model_notifications", "dep:notification"]
+# Postgres persistence.
+postgres = ["dep:entity_access_db_utils", "dep:models_permissions", "dep:sqlx"]
+# The shared Redis rate limit for app query runs.
+rate_limit = ["dep:rate_limit"]
+# Tasks app actions create, through the documents crate's creation use case.
+tasks = ["dep:documents", "dep:model_owner", "dep:models_properties"]
+# The app test runner container TestApp drives, over a WebSocket.
+test_runner = ["dep:futures", "dep:tokio", "dep:tokio-tungstenite"]
+
+[dependencies]
+ai_toolset = { path = "../ai_toolset", optional = true }
+anyhow = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+axum = { workspace = true, optional = true }
+bot_id = { path = "../bot_id" }
+chrono = { workspace = true, features = ["serde"] }
+database_sql = { path = "../database_sql", optional = true }
+databases = { path = "../databases", optional = true, default-features = false, features = ["ports"] }
+databases_sql = { path = "../databases_sql", optional = true }
+documents = { path = "../documents", optional = true, default-features = false, features = ["document_create"] }
+contacts = { path = "../contacts", optional = true, default-features = false, features = ["ports"] }
+soup = { path = "../soup", optional = true, default-features = false, features = ["ports"] }
+entity_access = { path = "../entity_access", default-features = false, features = ["ports"] }
+entity_access_db_utils = { path = "../entity_access_db_utils", optional = true }
+futures = { workspace = true, optional = true }
+macro_authorization = { path = "../macro_authorization", optional = true, default-features = false, features = ["axum"] }
+macro_user_id = { path = "../macro_user_id" }
+model-entity = { path = "../model-entity" }
+models_databases = { path = "../models_databases" }
+model_owner = { path = "../model_owner", optional = true }
+models_properties = { path = "../models_properties", optional = true }
+model_notifications = { path = "../model_notifications", optional = true }
+notification = { path = "../notification", optional = true, default-features = false }
+models_permissions = { path = "../models_permissions", optional = true }
+rate_limit = { path = "../rate_limit", optional = true, default-features = false }
+rootcause = { workspace = true }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, optional = true, features = ["net", "sync", "time"] }
+tokio-tungstenite = { workspace = true, optional = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, optional = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace_query = { path = "../workspace_query" }
+
+[dev-dependencies]
+call = { path = "../call", default-features = false, features = ["ports"] }
+channels = { path = "../channels", features = ["list", "outbound"] }
+crm = { path = "../crm", default-features = false, features = ["ports"] }
+email = { path = "../email", default-features = false }
+entity_access = { path = "../entity_access", default-features = false, features = ["outbound"] }
+foreign_entity = { path = "../foreign_entity" }
+frecency = { path = "../frecency", features = ["outbound", "postgres"] }
+github_pull_requests = { path = "../github_pull_requests", default-features = false, features = ["outbound", "service"] }
+macro_db_migrator = { path = "../macro_db_migrator" }
+models_pagination = { path = "../models_pagination" }
+readonly_pool = { path = "../readonly_pool" }
+soup = { path = "../soup", default-features = false, features = ["outbound"] }
+system_properties = { path = "../system_properties" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tower = { workspace = true, features = ["util"] }

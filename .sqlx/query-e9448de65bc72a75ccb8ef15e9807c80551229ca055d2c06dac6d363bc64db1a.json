@@ -1,0 +1,102 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH due AS (\n                   SELECT id FROM worker_webhook_deliveries\n                   WHERE ($1::UUID IS NULL OR id = $1)\n                     AND ((outcome = 'queued' AND next_attempt_at <= now())\n                          OR (outcome = 'starting' AND lease_until <= now()))\n                   ORDER BY next_attempt_at\n                   LIMIT $2\n                   FOR UPDATE SKIP LOCKED\n               )\n               UPDATE worker_webhook_deliveries AS delivery\n               SET outcome = 'starting', lease_until = now() + $3::BIGINT * interval '1 second'\n               FROM due, worker_webhooks AS hook\n               WHERE delivery.id = due.id AND hook.id = delivery.webhook_id\n               RETURNING delivery.id, delivery.webhook_id, delivery.worker_id,\n                         delivery.team_id, hook.created_by,\n                         (hook.enabled AND hook.revoked_at IS NULL\n                          AND (hook.rotated_at IS NULL\n                               OR hook.rotated_at < delivery.received_at)) AS \"webhook_live!\",\n                         delivery.run_id AS \"run_id!\", delivery.received_at,\n                         delivery.content_type, delivery.size_bytes, delivery.body_sha256,\n                         delivery.sealed_payload, delivery.deferrals,\n                         EXISTS(SELECT 1 FROM worker_runs AS run\n                                WHERE run.id = delivery.run_id\n                                  AND run.status <> 'busy') AS \"already_started!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "webhook_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "worker_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "webhook_live!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "run_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "received_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "content_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "size_bytes",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "body_sha256",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 11,
+        "name": "sealed_payload",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 12,
+        "name": "deferrals",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 13,
+        "name": "already_started!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "e9448de65bc72a75ccb8ef15e9807c80551229ca055d2c06dac6d363bc64db1a"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                 SELECT 1 FROM database_entities d\n                 JOIN team_user t ON t.user_id = d.user_id\n                 WHERE d.database_id = $1 AND t.team_id = $2 AND d.trashed_at IS NULL\n               ) AS \"on_team!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "on_team!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "31a1d13bcb4afa3dbe065b378b9c1f3c6f1fcb05c818ee97d8a0f4c646de0f8d"
+}

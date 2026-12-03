@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO worker_runs\n             (id, worker_id, version, team_id, run_as, trigger, routine_id, depth, profile,\n              status, input, truncated, error, finished_at, duration_ms, routine_firing)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,\n                 CASE WHEN $14 THEN now() END, CASE WHEN $14 THEN 0 END, $15)\n         ON CONFLICT (routine_id, routine_firing) WHERE routine_firing IS NOT NULL DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Int2",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Bool",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a4fbbcdb7cc51feb393783db433338895ba3bac112f021eb564cefc4f43bab16"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO research_batch\n               (batch_id, message_id, run_id, calls, organization_id, reservation_id,\n                amount_minor, max_cost_micros, state, staff_platform_user_id, staff_day)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Text",
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "70c52cce1e8ea1bc96b0f3a48becc0c659be18a8d2299e5da4b3526257698fc7"
+}

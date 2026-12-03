@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE scheduled_action_event_run\n                SET state = 'pending', claim_token = NULL, started_at = NULL, deadline = NULL,\n                    deferrals = LEAST(deferrals + 1, 32),\n                    -- 30 seconds, doubling, at most 5 minutes.\n                    not_before = now() + LEAST(\n                        interval '30 seconds' * power(2, LEAST(deferrals, 10)),\n                        interval '5 minutes'\n                    )\n                WHERE action_id = $1 AND event_id = $2\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1ff831562e9f867e6d211f4a6d32bd3ed844bc5fc35f3ed6d7109392095ba25"
+}

@@ -1,0 +1,289 @@
+# Edge proxy for the Amalgament single-host deployment (infra/amalgament/compose.yml).
+# Terminates TLS for the console origin and routes paths exactly as the local
+# headless stack does (tooling/xtask/crates/xtask_local/src/local/proxy.rs,
+# static frontend). Differences from the local file, all deliberate:
+#   - a real certificate (ACME) instead of the development CA;
+#   - no wildcard CORS overlay: the app and its APIs share one origin;
+#   - no /local-storage, /mailpit or Origin rewrite for /sync (local-only);
+#   - /static-file goes wholly to the static file service (the bucket is
+#     private), as proxy.rs does in dev mode;
+#   - /i/* (analytics proxy) is not deployed and answers 404.
+{
+	# No ACME contact email: certificates issue without one, and no address
+	# goes to the certificate authority.
+	admin off
+}
+
+{$AMALGAMENT_SITE:console.amalgament.com} {
+	encode zstd gzip
+
+	# Access log for the console 5xx alert (monitor/host-alerts.sh http5xx):
+	# method, status, duration and a route group only. The route keeps the
+	# first path segment, or /agent-harness/code-executions for those
+	# routes; the rest of the path and the query are dropped. No IP, headers,
+	# TLS, user or sizes. It goes to stdout, so Docker's json-file limits in
+	# compose.yml (5 x 20 MB) rotate it on the host.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp ^(/[^/?]*)(?:/agent-sessions/[^/?]+/(code-executions))?.*$ ${1}/${2}
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>proto delete
+				request>host delete
+				request>headers delete
+				request>tls delete
+				user_id delete
+				bytes_read delete
+				size delete
+				resp_headers delete
+			}
+		}
+	}
+
+	# The agent harness's /chat/completions forwards any request to OpenAI on
+	# our key with no credit check; it is never served here. `rewrite` runs
+	# before every `handle`, so no prefix or version path can reach it.
+	@open_completions path */chat/completions
+	rewrite @open_completions /__blocked
+	# The AI editing worker holds provider keys and runs any edit a document
+	# token allows, on client-chosen models, with no credit check, reservation
+	# or usage row. AI here runs only against prepaid credits, so the worker is
+	# never reachable from outside: /ai-editing answers 404 like the path above.
+	@ai_editing path /ai-editing /ai-editing/*
+	rewrite @ai_editing /__blocked
+	# Service-to-service routes guarded only by the shared internal key are
+	# never public. The document sync worker (Cloudflare) is the one outside
+	# caller, and only for these three document routes.
+	@internal {
+		path */internal/*
+		not path_regexp ^/dss/internal/documents/[^/]+/(sync-content-updated|snapshot|interaction)$
+	}
+	rewrite @internal /__blocked
+	# The services accept the shared internal key as a request header on any
+	# route, public ones included, with a second header naming the user to
+	# act as (crates/macro_authorization/src/inbound/axum/internal.rs). The
+	# path rule above does not cover that, so the headers themselves are
+	# removed from every request that comes in from outside. In-network
+	# callers do not pass through the edge and are unaffected.
+	# Two exceptions, both the document sync worker (Cloudflare), which
+	# holds the key and sends exactly one key header and no user header:
+	#   - the legacy key header on its three document storage routes
+	#     (services/sync-service/src/outbound/dss_internal.rs);
+	#   - the key header on the lexical service's comment-only-change
+	#     (services/sync-service/src/outbound/lexical_service.rs).
+	# `request_header` runs after `rewrite` and before every `handle`.
+	@not_sync_to_storage not path_regexp ^/dss/internal/documents/[^/]+/(sync-content-updated|snapshot|interaction)$
+	request_header @not_sync_to_storage -x-document-storage-service-auth-key
+	@not_sync_to_lexical not path /lexical/comment-only-change
+	request_header @not_sync_to_lexical -x-internal-auth-key
+	request_header -x-internal-macro-user-id
+	request_header -x-internal-macro-organization-id
+	request_header -x-internal-fusionauth-user-id
+	request_header -x-document-storage-service-user-id
+	# People sign in through the platform (account.amalgament.com) and arrive
+	# by the bridge (/amalgament/launch). The workspace's own direct sign-in
+	# routes would create accounts that bypass it, so they are not served.
+	# The service mounts every route at / and at /auth, and the edge strips one
+	# /auth, so /auth/auth/login/... reaches the same routes and is listed too.
+	@direct_sign_in path /auth/login/passwordless /auth/login/passwordless/* /auth/login/password /auth/login/password/* /auth/login/apple /auth/login/apple/* /auth/auth/login/passwordless /auth/auth/login/passwordless/* /auth/auth/login/password /auth/auth/login/password/* /auth/auth/login/apple /auth/auth/login/apple/*
+	rewrite @direct_sign_in /__blocked
+	# Upstream's own credit purchase, auto-reload, overage and referral routes
+	# are always mounted in the authentication service, beside the live Stripe
+	# key. Credits are bought on the platform only: a purchase here would land
+	# in the workspace ledger, where it could never be spent. They are not
+	# served. The service mounts every route twice, at / and at /auth, and the
+	# edge strips one /auth, so each path is listed in both public forms.
+	# Not matched, and still served: /auth/ai-billing/summary and
+	# /auth/ai-billing/plans, /auth/ai/skipped, the platform bridge
+	# (/amalgament/* and /auth/amalgament/*) and FusionAuth's user webhooks
+	# (/auth/webhooks/user, /delete, /jwt, /name). The platform credit routes
+	# (/internal/amalgament/credits/*) are in-network only and never pass
+	# through the edge.
+	# Team computers are bought through /auth/team/computers (purchase,
+	# offers, power, retry, cancel, restore, release). The feature is off,
+	# but only by a rollout flag, so its routes are not served either. The
+	# other /auth/team routes are untouched.
+	@upstream_billing path /auth/ai-billing/credits /auth/ai-billing/credits/* /auth/ai-billing/auto-reload /auth/ai-billing/auto-reload/* /auth/ai-billing/overage /auth/ai-billing/overage/* /auth/referral /auth/referral/* /auth/auth/ai-billing/credits /auth/auth/ai-billing/credits/* /auth/auth/ai-billing/auto-reload /auth/auth/ai-billing/auto-reload/* /auth/auth/ai-billing/overage /auth/auth/ai-billing/overage/* /auth/auth/referral /auth/auth/referral/* /auth/team/computers /auth/team/computers/* /auth/auth/team/computers /auth/auth/team/computers/*
+	rewrite @upstream_billing /__blocked
+	# Upstream's system status broadcast: a free-text banner sent to every
+	# connected user in every workspace, open to any account on upstream's
+	# own email domain. Not ours to offer; neither the post, the read nor the
+	# history is served. The service also stops mounting it; this is the
+	# second lock.
+	@system_status path /auth/system-status /auth/system-status/* /auth/auth/system-status /auth/auth/system-status/*
+	rewrite @system_status /__blocked
+	# The workspace's Stripe webhook. Billing is on the platform, so Stripe
+	# has nothing to tell the workspace, and an event stored here could be
+	# applied by upstream's Stripe workers. The service stops mounting the
+	# route while Stripe billing is off; this is the second lock behind that.
+	@stripe_webhook path /auth/webhooks/user/stripe /auth/webhooks/user/stripe/* /auth/auth/webhooks/user/stripe /auth/auth/webhooks/user/stripe/*
+	rewrite @stripe_webhook /__blocked
+	# Three more route groups the services no longer mount here; the edge is
+	# the second lock for each.
+	# Staff invite links (create, list, revoke). The rest of /gtm-invite is
+	# not staff-only and stays served: /public/{token} for the welcome page,
+	# /redeem and /offer for a signed-in person.
+	@staff_invite_links path /auth/gtm-invite/links /auth/gtm-invite/links/* /auth/auth/gtm-invite/links /auth/auth/gtm-invite/links/*
+	rewrite @staff_invite_links /__blocked
+	# Account managers: an agent account holding a lasting key that acts as
+	# a person. Document storage mounts the routes at its root, under /dss
+	# and under a version segment, so the name is matched anywhere in the
+	# path, behind any prefix. The web build under /app is files only.
+	@account_managers {
+		path */account-managers */account-managers/*
+		not path /app/*
+	}
+	rewrite @account_managers /__blocked
+	# Staff AI cost pages (usage and pricing), in the cognition routes of
+	# the agent harness, which several prefixes reach.
+	@staff_ai_cost {
+		path */ai-cost */ai-cost/*
+		not path /app/*
+	}
+	rewrite @staff_ai_cost /__blocked
+	handle /__blocked {
+		respond 404
+	}
+
+	# MCP clients look for OAuth metadata at the RFC 8414 / RFC 9728
+	# path-inserted locations first. The harness serves it under /mcp, so
+	# map those there; any other /.well-known path is not served (an empty
+	# 200 here broke client discovery).
+	rewrite /.well-known/oauth-authorization-server/mcp /mcp/.well-known/oauth-authorization-server
+	rewrite /.well-known/oauth-protected-resource/mcp /mcp/.well-known/oauth-protected-resource
+	@well_known_other {
+		path /.well-known/*
+		not path /.well-known/oauth-authorization-server/mcp /.well-known/oauth-protected-resource/mcp
+	}
+	handle @well_known_other {
+		respond 404
+	}
+
+	# Inventoried Rust services (inventory.rs path_prefix). HTTP strips the prefix.
+	handle_path /auth/* {
+		reverse_proxy authentication-service:8080
+	}
+	# The platform's launch handoff resolves the bridge paths against the
+	# origin, so they arrive without the /auth prefix; the service serves them
+	# at /amalgament/* (docs/amalgament-identity-bridge.md).
+	handle /amalgament/* {
+		reverse_proxy authentication-service:8080
+	}
+	@connection_gateway path /connection-gateway /connection-gateway/*
+	handle @connection_gateway {
+		uri strip_prefix /connection-gateway
+		reverse_proxy connection_gateway:8080
+	}
+	handle_path /contacts/* {
+		reverse_proxy contacts_service:8080
+	}
+	handle_path /dss/* {
+		reverse_proxy document_storage_service:8080
+	}
+	# The published-apps runtime (Workers for Platforms) posts signed bridge
+	# calls to exactly {origin}/published-apps/v1/bridge, with no service
+	# prefix; document storage serves it at that path (crates/app_publishing).
+	handle /published-apps/v1/bridge {
+		reverse_proxy document_storage_service:8080
+	}
+	handle_path /email/* {
+		reverse_proxy email_service:8080
+	}
+	handle_path /calendar/* {
+		reverse_proxy calendar_service:8080
+	}
+	handle_path /notification/* {
+		reverse_proxy notification_service:8080
+	}
+	handle_path /unfurl/* {
+		reverse_proxy unfurl_service:8080
+	}
+	handle_path /image-proxy/* {
+		reverse_proxy image_proxy_service:8080
+	}
+	handle_path /agent-harness/* {
+		reverse_proxy agent_harness_service:8080
+	}
+	# Agent harness feature prefixes keep their path (the harness mounts them).
+	@preview path /preview /preview/*
+	handle @preview {
+		reverse_proxy agent_harness_service:8080
+	}
+	@scheduled_action path /scheduled-action /scheduled-action/*
+	handle @scheduled_action {
+		reverse_proxy agent_harness_service:8080
+	}
+	@cognition path /cognition /cognition/*
+	handle @cognition {
+		reverse_proxy agent_harness_service:8080
+	}
+	@mcp path /mcp /mcp/*
+	handle @mcp {
+		reverse_proxy agent_harness_service:8080
+	}
+
+	# Non-inventory services (proxy.rs SPECIAL_ROUTES).
+	@websocket path /websocket /websocket/*
+	handle @websocket {
+		uri strip_prefix /websocket
+		reverse_proxy websocket_service:6969
+	}
+	@sync path /sync /sync/*
+	handle @sync {
+		uri strip_prefix /sync
+		# A deployed worker is routed by Host, so send the upstream's own.
+		reverse_proxy {$SYNC_UPSTREAM:sync_service:8787} {
+			header_up Host {upstream_hostport}
+		}
+	}
+	handle /i/* {
+		respond 404
+	}
+	handle_path /lexical/* {
+		reverse_proxy lexical_service:8096
+	}
+	handle_path /static-file/* {
+		reverse_proxy static_file_service:8080
+	}
+
+	# The web build, served at /app (proxy.rs FRONTEND_STATIC).
+	redir / "/app/?{query}" 302
+	redir /app /app/ 308
+	handle_path /app/* {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# FusionAuth's browser-facing OAuth pages, for the Google and GitHub connect
+# flows (FUSIONAUTH_PUBLIC_URL). Only the hosted OAuth pages and their assets
+# are public: the admin UI and /api stay on the internal network.
+{$AMALGAMENT_AUTH_SITE:login.amalgament.com} {
+	encode zstd gzip
+	# FusionAuth does not read the services' internal headers; they are
+	# removed here too so no public site ever forwards one.
+	request_header -x-internal-auth-key
+	request_header -x-document-storage-service-auth-key
+	request_header -x-internal-macro-user-id
+	request_header -x-internal-macro-organization-id
+	request_header -x-internal-fusionauth-user-id
+	request_header -x-document-storage-service-user-id
+	@oauth path /oauth2/* /css/* /js/* /images/* /fonts/*
+	handle @oauth {
+		reverse_proxy fusionauth:9011
+	}
+	handle {
+		respond 404
+	}
+}
+
+# Optional sites, off unless a file is mounted here. Today the one candidate
+# is egress.Caddyfile (the sandbox egress site), mounted only by
+# compose.egress.yml, which setup-host.sh adds only when settings
+# `egress_host` is set. A glob that matches nothing imports nothing.
+import /etc/caddy/sites/*.Caddyfile

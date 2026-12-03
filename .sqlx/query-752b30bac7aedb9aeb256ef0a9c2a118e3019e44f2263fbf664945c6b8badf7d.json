@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n                 COUNT(*) FILTER (WHERE status = 'running') AS \"running!\",\n                 COUNT(*) FILTER (WHERE created_at > now() - interval '1 hour'\n                                    AND status NOT IN ('refused', 'skipped', 'busy')) AS \"last_hour!\",\n                 COALESCE(SUM(duration_ms) FILTER (\n                     WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'\n                 ), 0)::BIGINT AS \"today_ms!\",\n                 COUNT(*) FILTER (WHERE worker_id = $3 AND created_at > now() - interval '1 hour'\n                                    AND status NOT IN ('refused', 'skipped', 'busy')) AS \"worker_last_hour!\"\n               FROM worker_runs\n               WHERE created_at >= LEAST(now() - interval '1 hour',\n                                         date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')\n                 AND (team_id = $1 OR ($1::UUID IS NULL AND team_id IS NULL AND run_as = $2))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "running!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_hour!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "today_ms!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "worker_last_hour!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "752b30bac7aedb9aeb256ef0a9c2a118e3019e44f2263fbf664945c6b8badf7d"
+}

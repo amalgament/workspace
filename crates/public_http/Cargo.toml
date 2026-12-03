@@ -1,0 +1,17 @@
+[package]
+edition = "2024"
+name = "public_http"
+publish = false
+version = "0.1.0"
+
+[dependencies]
+macro_env = { path = "../macro_env" }
+reqwest = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["net"] }
+tracing = { workspace = true }
+url = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

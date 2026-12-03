@@ -1,0 +1,31 @@
+[package]
+edition = "2024"
+name = "provider_transport"
+publish = false
+version = "0.1.0"
+
+[features]
+default = []
+postgres = ["dep:sqlx"]
+env = ["dep:anyhow", "dep:macro_env", "dep:macro_env_var", "dep:remote_env_var"]
+
+[dependencies]
+anyhow = { workspace = true, optional = true }
+http = { workspace = true }
+macro_env = { path = "../macro_env", optional = true }
+macro_env_var = { path = "../macro_env_var", optional = true }
+remote_env_var = { path = "../remote_env_var", optional = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+macro_db_migrator = { path = "../macro_db_migrator" }
+wiremock = { workspace = true }

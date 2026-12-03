@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.run_id, s.session_id, s.instance_id, s.started_at, s.last_alive_at,\n                      s.stopped_at, s.billed_minutes,\n                      COALESCE((SELECT sum(l.minutes) FROM sandbox_time_slice l\n                                WHERE l.run_id = s.run_id AND l.armed), 0)::BIGINT AS \"funded!\"\n               FROM sandbox_time_stretch s\n               WHERE s.settled_at IS NULL\n                 AND (s.stopped_at IS NOT NULL OR s.last_alive_at < $1)\n               ORDER BY s.last_alive_at LIMIT $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "run_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "session_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "instance_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "started_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "last_alive_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "stopped_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "billed_minutes",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "funded!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "0677461f4626fefc60bc4c4a127cf3bb5d4cf16687cea893933f6a0f42371951"
+}

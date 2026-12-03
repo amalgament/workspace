@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE calendar_outlook_work w SET lease_id=NULL,lease_until=NULL,last_error=NULL,attempts=0,\n            next_run_at=now()+make_interval(secs=>CASE WHEN $2 THEN COALESCE((SELECT COALESCE(p.interval_seconds,3600)\n                FROM calendar_accounts a JOIN email_link_sync_policy p ON p.link_id=a.email_link_id WHERE a.id=w.account_id),120) ELSE 0 END)\n            WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7f5b3ba0c8d7525c62db319cbe33fe07dba0c850e7d2995997f46224c2f79cd8"
+}

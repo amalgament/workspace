@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE worker_entities SET current_version = $2, updated_at = now()\n             WHERE id = $1 AND current_version = $2 - 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92fd63d740e25fce2066e6fc94e741df838defe59b820f4e86453fa842438a31"
+}

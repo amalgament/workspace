@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sandbox_time_stretch\n               (run_id, session_id, user_id, minute_cost_nanos, opened_at, last_alive_at)\n               VALUES ($1, $2, $3, $4, $5, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ef2dc1616160ffac20711a584e23b7307c58db6b47c6c1da2265344954926a04"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, run_as, charge_id AS charge, started FROM worker_runs\n             WHERE metered_at IS NULL AND charge_id IS NOT NULL AND status <> 'running'\n             LIMIT 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "run_as",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "charge",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "started",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "9e3f7dd31d81114dc777bdb45012e891144e23ca07b8514dc7a96f4a2ae0c7e2"
+}

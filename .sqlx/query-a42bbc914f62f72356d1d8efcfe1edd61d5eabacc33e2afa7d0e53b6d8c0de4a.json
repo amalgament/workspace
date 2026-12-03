@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(sum(CASE state WHEN 'finished' THEN cost_micros\n                                              WHEN 'unsent' THEN 0\n                                              ELSE max_cost_micros END), 0)::BIGINT AS \"spent!\"\n               FROM research_batch WHERE run_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "spent!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a42bbc914f62f72356d1d8efcfe1edd61d5eabacc33e2afa7d0e53b6d8c0de4a"
+}

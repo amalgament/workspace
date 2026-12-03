@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO email_sync_streams (id, link_id, generation, kind, scope_id)\n            VALUES ($1, $2, $3, $4, 'address_book') ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bf4a1c59a5cc40741538e26740a8be3fd8de1e8c001259d0acf324a37fd84a11"
+}

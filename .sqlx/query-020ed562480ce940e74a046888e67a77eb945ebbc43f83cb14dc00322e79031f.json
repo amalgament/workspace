@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, user_id, content AS \"content: Json<PostContent>\",\n                deliveries AS \"deliveries: Json<Vec<Delivery>>\", scheduled_at, time_zone,\n                status, approval, approval_id, error, revision, created_at, updated_at\n            FROM scheduled_post\n            WHERE user_id = $1\n              AND ($2::timestamptz IS NULL OR scheduled_at IS NULL OR scheduled_at >= $2)\n              AND ($3::timestamptz IS NULL OR scheduled_at IS NULL OR scheduled_at < $3)\n              AND ($4::text IS NULL OR status = $4)\n            ORDER BY scheduled_at NULLS LAST, id\n            LIMIT $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "content: Json<PostContent>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 3,
+        "name": "deliveries: Json<Vec<Delivery>>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "scheduled_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "time_zone",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "approval",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "approval_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 9,
+        "name": "error",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "revision",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "020ed562480ce940e74a046888e67a77eb945ebbc43f83cb14dc00322e79031f"
+}
