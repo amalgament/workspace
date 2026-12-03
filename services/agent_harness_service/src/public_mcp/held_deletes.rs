@@ -1,7 +1,7 @@
 //! Deletes over MCP wait for the person's approval in the workspace (owner
 //! decision 2026-11-25: a connected agent's delete is held, not refused).
 //!
-//! Deletes always ask first (owner decision 2026-11-19), and this server is
+//! Deletes always ask first (decided 2026-11-19), and this server is
 //! stateless, so it cannot ask in the middle of a call. Instead a delete is
 //! held (`crates/held_approvals`): the person gets an inbox notice and an
 //! approval page, the tool answers with the page's link, and the agent asks

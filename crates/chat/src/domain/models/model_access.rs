@@ -21,7 +21,7 @@ pub const CHAT_MODELS: &[&str] = &[
 
 /// The default model for professional (paid) users: Haiku, the standard
 /// model the platform's rate card prices at a flat 5 credits a message
-/// (owner decision 2026-11-11). Every other model in [`CHAT_MODELS`] stays
+/// (decided 2026-11-11). Every other model in [`CHAT_MODELS`] stays
 /// selectable and is priced by its cost.
 pub const PAID_DEFAULT_MODEL: &str = "anthropic/claude-haiku-4-5";
 

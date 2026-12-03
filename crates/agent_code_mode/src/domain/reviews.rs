@@ -143,7 +143,7 @@ pub const SEND_ON_CARD: &str = "Only the person can send these. Ask them to chec
 
 /// A mapping copies a connected app's data into the workspace and spends app
 /// calls, and an email or calendar review sends to people outside the
-/// workspace (owner decision, 2026-11-25), so only the person approves it:
+/// workspace (decided 2026-11-25), so only the person approves it:
 /// on the card, in their own signed-in session. That click is the approval,
 /// bound to this review, the revision the card shows and the items it
 /// selects. Chat text may come from anything the agent read, so the agent's

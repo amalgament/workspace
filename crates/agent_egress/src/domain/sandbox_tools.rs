@@ -3,7 +3,7 @@
 //! Macro's own MCP server lists every workspace tool, with no tool search:
 //! about 770 KB of schemas, more than a 200k-token model prompt holds on its
 //! own. So a managed sandbox works on direct tools, as the chat AI does
-//! (owner decision, 2026-11-27): it is listed the direct starter set, its own
+//! (decided 2026-11-27): it is listed the direct starter set, its own
 //! core (lookups, skills, team memory, apps and the code-project tools), and
 //! the meta-tools `SearchTools`, `DescribeTool` and `CallTool`, which reach
 //! every other public tool ([`crate::domain::direct_tools`]). It has no code

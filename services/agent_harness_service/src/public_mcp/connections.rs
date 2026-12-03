@@ -1,4 +1,4 @@
-//! Connected apps over the public MCP (owner decision 2026-11-19:
+//! Connected apps over the public MCP (decided 2026-11-19:
 //! "anything you can do inside the workspace you can do from here").
 //!
 //! `DescribeConnection` lists the apps the caller can use (their own and the
@@ -18,7 +18,7 @@
 //!   name does not look like a send, a delete or a payment ([`is_outward`]),
 //!   and is annotated read-only. `CallConnection` is annotated destructive
 //!   and open-world, so the MCP client's own tool approval is the person's
-//!   confirmation, and it runs on call (owner decision 2026-11-20).
+//!   confirmation, and it runs on call (decided 2026-11-20).
 //!   An action named like a delete never runs from here: deletes always ask
 //!   the person, and a stateless MCP server cannot ask mid-call (the
 //!   transport refuses a client's answer to a server request).

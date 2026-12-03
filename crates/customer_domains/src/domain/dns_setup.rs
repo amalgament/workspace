@@ -2,7 +2,7 @@
 //! provider, through the app they connected, so a subdomain goes live
 //! without anyone typing a record.
 //!
-//! Rules this file holds (owner decision, 2026-11-25):
+//! Rules this file holds (decided 2026-11-25):
 //! - only the records the hostname still needs, exactly as [`DomainService`]
 //!   answers them, are written, and only when the caller names those same
 //!   records (they are what the person's approval card shows);

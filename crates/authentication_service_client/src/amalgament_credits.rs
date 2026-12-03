@@ -280,7 +280,7 @@ pub enum PlatformCreditDenial {
     /// backstop. Staff writes are never charged; this only stops a loop.
     StaffLimitReached,
     /// Support not on the platform's unlimited staff list has no budget: no
-    /// AI and no outside calls (owner decision 2026-11-12).
+    /// AI and no outside calls (decided 2026-11-12).
     SupportNoBudget,
 }
 

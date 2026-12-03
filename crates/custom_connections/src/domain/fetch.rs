@@ -688,7 +688,7 @@ impl<Repo: ConnectionRepo, Http: HttpTransport> ConnectionFetch for FetchService
         )?;
         let body = request_body(request.body.as_ref(), &headers)?;
         // A change that names a person to reach is held for its person's
-        // approval by the caller, not refused here (owner decision,
+        // approval by the caller, not refused here (decided
         // 2026-11-25): creating a customer or sending a lead is ordinary.
         let names_people = body
             .as_ref()

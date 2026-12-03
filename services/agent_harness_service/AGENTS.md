@@ -256,7 +256,7 @@ network/resource-only Pulumi stacks; they do not host extra agent processes.
   (`tool_service.rs`) and can call only those; a native tool named directly
   is refused. A person's own OAuth MCP client gets the direct tools beside
   them, listed and callable, its own prompt being the approval
-  (`direct_tools_in_code_mode`; owner decision 2026-11-26), since a program
+  (`direct_tools_in_code_mode`; decided 2026-11-26), since a program
   cannot make a change that reaches people outside the workspace except
   through `sendConfirmed`/`createConfirmed`, which hold. ChatGPT gets the
   direct tools: its plugin directory refuses generic executors.
@@ -332,7 +332,7 @@ network/resource-only Pulumi stacks; they do not host extra agent processes.
   read-only) runs only actions the provider marks read-only and not named
   like a send, delete or payment (`is_outward`). `CallConnection` (annotated
   destructive, open-world) runs the rest on call: the MCP client's own tool
-  approval is the person's confirmation (owner decision 2026-11-20). An
+  approval is the person's confirmation (decided 2026-11-20). An
   action named like a delete (`names_a_delete`) runs through neither, and
   view-only shares refuse outward actions. One audit log line per call.
   `src/public_mcp/analytics.rs` builds PostHog `$mcp_initialize`,
@@ -368,7 +368,7 @@ network/resource-only Pulumi stacks; they do not host extra agent processes.
   `POST /cognition/calendar/events/create-confirmed`
   (`CreateConfirmedCalendarEvent`, `calendar.createConfirmed`): the only
   immediate send or create open to an agent's program besides a review.
-  The quoted `userConfirmation` authorizes nothing (owner decision,
+  The quoted `userConfirmation` authorizes nothing (decided
   2026-11-25): a session's program gets a card for the exact call
   (`src/confirmed_approvals.rs`, over the egress's `ask_program_outward`,
   keyed by turn, tool and canonical arguments without the quote, single

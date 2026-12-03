@@ -77,7 +77,7 @@ pub const NON_BILLABLE_AI_FEATURES: [AiFeature; 13] = [
 /// check), word its live activity line, and route an Auto-mode prompt to Chat
 /// or Code (one yes/no classification), and the per-turn Jev routing that
 /// picks an agent turn's SDK documentation, skills and Auto model, and the
-/// privacy review of each piece of memory before it is saved. Owner decision (2026-11-19):
+/// privacy review of each piece of memory before it is saved. Decided 2026-11-19:
 /// these are platform overhead, never charged to customer credits. Every one
 /// is bounded small: names and activity lines cap their output tokens, and a
 /// classification answers probabilities only, over a truncated prompt.

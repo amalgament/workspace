@@ -1,4 +1,4 @@
-//! Who an outside action reaches (owner decision 2026-11-21): the one
+//! Who an outside action reaches (decided 2026-11-21): the one
 //! place that splits outside actions into those that touch only the person's
 //! own data and those that reach anyone else.
 //!

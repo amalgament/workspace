@@ -212,7 +212,7 @@ impl<C: YesNoClassifier> JevMemoryJudge<C> {
         let probabilities = self
             .classifier
             .classify(
-                // The review is platform overhead (owner decision, 2026-11-19): it
+                // The review is platform overhead (decided 2026-11-19): it
                 // runs under prepaid AI, inside or outside a funded run, and
                 // is never charged to `user`.
                 UsageContext::new(AiFeature::MemoryPrivacyReview, user),

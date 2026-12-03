@@ -206,11 +206,11 @@ impl<Context> AuthenticatedToolService<Context> {
 
     /// Whether this request may list and call the direct tools in code mode:
     /// a person's own MCP client (OAuth), whose prompt before each call is
-    /// the person's approval (owner decision, 2026-11-20). A program inside
+    /// the person's approval (decided 2026-11-20). A program inside
     /// `ExecuteCode` cannot reach a change that tells people outside the
     /// workspace except `sendConfirmed`/`createConfirmed`, which hold, so the
     /// direct tool is how such a client invites, updates an event or
-    /// publishes (owner decision, 2026-11-26). Agents and API keys keep
+    /// publishes (decided 2026-11-26). Agents and API keys keep
     /// code mode alone.
     fn direct_tools_in_code_mode(extensions: &rmcp::model::Extensions) -> bool {
         caller(extensions).is_ok_and(|caller| person_asks_first(&caller))
@@ -633,7 +633,7 @@ where
         };
 
         // A person's own MCP client (OAuth) asks them before each call it
-        // makes, with the call's arguments (owner decision, 2026-11-20), so a
+        // makes, with the call's arguments (decided 2026-11-20), so a
         // direct call is theirs to have approved. An API key or an agent (a
         // session's sandbox, an agent teammate) carries no person's approval
         // of its own: only a held call the person approved in the workspace.

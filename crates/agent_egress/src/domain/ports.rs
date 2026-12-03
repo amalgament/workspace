@@ -303,7 +303,7 @@ pub trait SendCheck: Send + Sync {
     ) -> Result<(), String>;
 }
 
-/// The outside-action meter (owner decision 2026-11-10): a tool call a
+/// The outside-action meter (decided 2026-11-10): a tool call a
 /// session makes to an app connected through our Composio or Pipedream
 /// account is admitted before it is sent and finished after.
 // Object-safe because the composition root supplies an Arc<dyn OutsideActions>.

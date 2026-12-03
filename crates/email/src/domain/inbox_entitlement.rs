@@ -1,6 +1,6 @@
 //! How many inboxes one person may connect. Amalgament has no paid plan that
 //! lifts this: the workspace is free and people pay for AI, so the same limit
-//! applies to everyone (owner decision, 2026-11-25). It counts every inbox the
+//! applies to everyone (decided 2026-11-25). It counts every inbox the
 //! person can reach, across Gmail, Outlook and Composio mail, and is checked
 //! by every connection path (native Gmail, native Outlook, Composio).
 

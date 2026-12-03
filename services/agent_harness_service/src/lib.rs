@@ -806,7 +806,7 @@ pub async fn run() -> anyhow::Result<()> {
     // The harness hears about each held call too, to tell the thread that
     // prompted the turn; it is built later, so it binds late.
     let held_tool_calls = Arc::new(LateBoundHeldToolCallObserver::new());
-    // Each owner's Ask first choice (owner decision, 2026-11-20): in a turn
+    // Each owner's Ask first choice (decided 2026-11-20): in a turn
     // they prompted, a call that changes things waits for their card unless
     // they turned it off. Read by the egress proxy and the in-app tool gate.
     let ask_first_settings: Arc<dyn agent_egress::domain::ports::OwnerAskFirst> = Arc::new(

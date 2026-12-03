@@ -5,7 +5,7 @@ Owner decisions (2026-11-06):
 - Gmail, Google Calendar, Outlook mail and Outlook calendar connect through
   Composio connected accounts (Composio-managed auth). No own Google or
   Microsoft OAuth app.
-- Superseded for Outlook (owner decision, 2026-11-10): Outlook mail and calendar move
+- Superseded for Outlook (decided 2026-11-10): Outlook mail and calendar move
   to our own Entra app ("Amalgament"), entered in Composio's dashboard as a
   custom OAuth auth config. Own-app calls count against the 100K general
   pool, not the 20K managed pool or the per-app managed rates
@@ -24,7 +24,7 @@ Owner decisions (2026-11-06):
   No push watches. Poll on a per-link interval, a "Refresh now" button for
   one sync on demand. The interval is a setting, never a constant.
 
-Owner decision (2026-11-10): an organization that has never bought
+Decided 2026-11-10: an organization that has never bought
 credits syncs once a day plus "Refresh now"; one that has bought credits
 syncs hourly. The inbox settings row says which ("Syncs once a day. Use
 Refresh now to sync sooner. Workspaces with credits sync hourly." or

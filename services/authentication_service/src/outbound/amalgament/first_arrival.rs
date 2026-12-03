@@ -473,7 +473,7 @@ async fn create_team(
     .execute(&mut **tx)
     .await
     .map_err(membership_error)?;
-    // CRM starts on for every Amalgament workspace (owner decision,
+    // CRM starts on for every Amalgament workspace (decided
     // 2026-11-13); upstream teams keep the column's default, off.
     sqlx::query!(
         "INSERT INTO team_crm_settings (team_id, crm_enabled) VALUES ($1, TRUE)",

@@ -44,7 +44,7 @@ pub enum ChargeFailure {
 pub enum CreditDecision {
     Allowed,
     /// Allowed and never billed to the organization: the person is listed
-    /// unlimited staff on the platform (owner decision 2026-11-13).
+    /// unlimited staff on the platform (decided 2026-11-13).
     Unbilled,
     Denied(PlatformCreditDenial),
 }
@@ -91,7 +91,7 @@ impl ChargeBatch {
 pub enum ChargeTier {
     Standard,
     Premium,
-    /// Research data at its cost, no fee or margin (owner decision
+    /// Research data at its cost, no fee or margin (decided
     /// 2026-11-20). Only a message whose every attempt is research.
     AtCost,
 }
@@ -157,11 +157,11 @@ pub struct ActionUnits {
     pub bulk_units: i64,
     pub import_units: i64,
     /// Outside actions: calls a job or an agent made to an app outside the
-    /// workspace through our Composio or Pipedream account (owner decision
+    /// workspace through our Composio or Pipedream account (decided
     /// 2026-11-10).
     pub outside_calls: i64,
     /// Outside actions to apps in Composio's most expensive tier, priced on
-    /// their own and never free (owner decision 2026-11-10).
+    /// their own and never free (decided 2026-11-10).
     pub outside_premium_calls: i64,
 }
 
@@ -923,7 +923,7 @@ pub async fn charge_usage<B: ChargeBatches, C: PlatformCredits>(
 ) -> Result<ChargeReport, BridgeError> {
     let mut report = ChargeReport::default();
     // Listed unlimited staff's own usage is never billed to the organization
-    // they worked in (owner decision 2026-11-13): asked of the platform per
+    // they worked in (decided 2026-11-13): asked of the platform per
     // person before closing, and marked so no batch takes it. Only the
     // people confirmed not staff are closed, so usage that lands between
     // the check and the close is never billed by mistake. A person the

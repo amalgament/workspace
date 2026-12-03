@@ -24,7 +24,7 @@ pub enum FormsApiError {
     #[error("{0:?}")]
     Access(AccessRefusal),
     /// A program asked to open a form to anyone with the link, which
-    /// reaches people outside the workspace (owner decision, 2026-11-25).
+    /// reaches people outside the workspace (decided 2026-11-25).
     #[error("a program cannot make a form public")]
     ProgramOutward,
 }

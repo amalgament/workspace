@@ -145,7 +145,7 @@ pub fn normal_email(email: &str) -> Result<String, PublishingError> {
     Ok(email)
 }
 
-/// Published apps are public only (owner decision 2026-11-21): a new or
+/// Published apps are public only (decided 2026-11-21): a new or
 /// republished publication is open to anyone with the link and takes no
 /// invites. Invite publications stored before then keep loading and keep
 /// their sign-in until the owner republishes or unpublishes them.

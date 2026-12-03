@@ -1,6 +1,6 @@
 //! Sandbox machine time, paid from the same prepaid credits as AI.
 //!
-//! Owner decision (2026-11-19): every cost of running Amalgament, AI and
+//! Decided 2026-11-19: every cost of running Amalgament, AI and
 //! sandbox time alike, comes out of one credit bill. So sandbox time rides
 //! the platform holds and message settlement AI attempts use, with no plan or
 //! bill of its own:

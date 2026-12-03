@@ -1,4 +1,4 @@
-//! Ask first on the egress proxy: the owner's own turn (owner decision,
+//! Ask first on the egress proxy: the owner's own turn (decided
 //! 2026-11-20).
 
 use super::*;

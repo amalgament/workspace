@@ -1,4 +1,4 @@
-//! Limits on the connected-app calls imports make (owner decision
+//! Limits on the connected-app calls imports make (decided
 //! 2026-11-10). Imports are free and the limits are internal: sized well
 //! above real use, they stop runaway work (an agent re-running imports, a
 //! loop of page imports, throwaway accounts), and each one that trips is
@@ -32,7 +32,7 @@ pub const MICROS_PER_DOLLAR: u64 = 1_000_000;
 pub const RUN_STARTS_PER_DAY: u64 = 3;
 
 // The ceilings: high enough that real use never meets them, low enough to
-// stop runaway work (owner decision 2026-11-10). Change them here; `calls/test.rs` pins them so a change is
+// stop runaway work (decided 2026-11-10). Change them here; `calls/test.rs` pins them so a change is
 // deliberate.
 
 /// The most one import run spends on connected-app calls: $10. That is about
@@ -56,7 +56,7 @@ pub const ORG_MICROS_PER_DAY: u64 = 10 * MICROS_PER_DOLLAR;
 pub const FREE_IMPORT_MICROS: u64 = 5 * MICROS_PER_DOLLAR;
 
 /// What all imports across every organization spend in a UTC day past which
-/// we are emailed: $100 (owner decision, 2026-11-10). A tripwire only, never a stop:
+/// we are emailed: $100 (decided 2026-11-10). A tripwire only, never a stop:
 /// nothing stops imports on total traffic across organizations; only the
 /// per-run, per-organization-day and free-lifetime limits stop anything. It catches what
 /// per-organization limits cannot, such as many throwaway accounts, or prices
@@ -133,7 +133,7 @@ pub const CALL_PRICES_MICROS: &[(&str, u64)] = &[
 
 /// The price at and above which a call is to an app in Composio's most
 /// expensive tier: outside actions on those apps cost more and are never
-/// free (owner decision 2026-11-10).
+/// free (decided 2026-11-10).
 pub const PREMIUM_PRICE_MICROS: u64 = 10_200;
 
 /// The price of a call to a toolkit not in [`CALL_PRICES_MICROS`]: the

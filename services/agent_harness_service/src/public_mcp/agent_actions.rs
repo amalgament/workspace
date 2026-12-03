@@ -1,5 +1,5 @@
 //! Agent actions over the public MCP server, charged to the workspace's
-//! platform credits (owner decision
+//! platform credits (decided
 //! 2026-11-06). Reads and imports are free (imports: owner decision
 //! 2026-11-10); writes and bulk changes past the workspace's free daily
 //! allowance are charged; code runs and jobs are off
@@ -7,7 +7,7 @@
 //! decision 2026-11-19): those cost no write here, since the session's
 //! sandbox time and model calls are charged to its owner, the caller, through
 //! the prepaid session path; the caller's AI credit is checked before one
-//! starts. The caller's own routines work the same way (owner decision
+//! starts. The caller's own routines work the same way (decided
 //! 2026-11-19): no write here, each run billed to its owner as
 //! Automation work; deleting one is sent to the workspace to confirm. Rate
 //! limits per person ship with it. Everything here is off unless
@@ -44,7 +44,7 @@ pub enum ActionClass {
     Write,
     /// One bulk unit per 10 records in the call's largest list, at least 1.
     Bulk,
-    /// Moving data in: free however it is started (owner decision
+    /// Moving data in: free however it is started (decided
     /// 2026-11-10: "make imports free however they happen"), and
     /// rate-limited only.
     Import,
@@ -53,7 +53,7 @@ pub enum ActionClass {
     /// custom MCP server): never charged, so taking access away never costs
     /// credits. Rate-limited only.
     Connection,
-    /// Starting or driving an agent session (owner decision 2026-11-19):
+    /// Starting or driving an agent session (decided 2026-11-19):
     /// never charged as a write, because the session's sandbox time
     /// and model calls are charged to its owner on their own. The caller's
     /// AI credit is checked before it runs, so a person out of credit is
@@ -73,7 +73,7 @@ pub enum ActionClass {
     /// running take the caller's Automation credit check first; changing
     /// (pausing included) never does. Rate-limited too.
     Routine,
-    /// Deletes, which always ask the owner first (owner decision 2026-11-19),
+    /// Deletes, which always ask the owner first (decided 2026-11-19),
     /// by the same rule the in-app approval gate uses
     /// ([`agent_egress::domain::approval::deletes`]). Over MCP there is no
     /// approval card yet, so they are refused with a pointer to the
@@ -105,7 +105,7 @@ const BLOCKED: &[&str] = &[
 
 /// The [`BLOCKED`] tools the workspace's own AI keeps: exactly those the
 /// in-process engine offers in chat (`ai_tools::tools_for(AiHost::AgentSession)`),
-/// so moving chat to direct tools takes none away (owner decision
+/// so moving chat to direct tools takes none away (decided
 /// 2026-11-25). They run as they do in process: the egress applies the same
 /// approvals, and nothing here charges them; their own AI usage is recorded
 /// by the tools as in process. A test pins this list to the in-process set.
@@ -483,7 +483,7 @@ impl AgentActions {
     /// Decide one call from the workspace's own AI (an in-app chat session
     /// through the egress; see `public_mcp::in_app`). It is charged as the
     /// in-process engine charges the same call in chat: never as an agent
-    /// action (owner decision 2026-11-25). It may use the blocked tools the
+    /// action (decided 2026-11-25). It may use the blocked tools the
     /// in-process engine offers in chat ([`IN_APP_UNBLOCKED`]). Rate limits,
     /// the other refusals and the AI credit checks before starting work
     /// still apply. A delete runs

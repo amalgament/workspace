@@ -3,7 +3,7 @@
 //! decision, 2026-11-20).
 //!
 //! Off unless the person turns it on: a person who never chose is not asked
-//! (owner decision, 2026-11-21: Ask first is off for launch). Only the
+//! (decided 2026-11-21: Ask first is off for launch). Only the
 //! choice lives here; which calls it covers is `agent_egress`'s
 //! (`approval/ask_first.rs`), and deletes ask whatever it says.
 

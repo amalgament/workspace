@@ -1,5 +1,5 @@
 //! Using a team's custom connections from the AI, in workspace chat and over
-//! MCP (`CUSTOM_CONNECTIONS_FOR_ALL`, owner decision 2026-11-28): every
+//! MCP (`CUSTOM_CONNECTIONS_FOR_ALL`, decided 2026-11-28): every
 //! member of the team may use a connection an owner or admin confirmed,
 //! under the login stored on it, as a teammate uses an app connection
 //! shared with them under the sharer's login.

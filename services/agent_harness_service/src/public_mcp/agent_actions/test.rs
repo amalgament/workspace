@@ -53,7 +53,7 @@ fn reads_are_free_and_anything_unknown_is_a_write() {
         assert_eq!(classify(blocked), ActionClass::Blocked, "{blocked}");
     }
     // Starting and driving agent sessions is neither refused nor a write
-    // (owner decision 2026-11-19).
+    // (decided 2026-11-19).
     for session in [
         "DispatchCodingAgent",
         "CreateAgentSession",
@@ -62,7 +62,7 @@ fn reads_are_free_and_anything_unknown_is_a_write() {
         assert_eq!(classify(session), ActionClass::AgentSession, "{session}");
     }
     assert_eq!(classify("ReadAgentSession"), ActionClass::Read);
-    // The caller's own routines (owner decision 2026-11-19).
+    // The caller's own routines (decided 2026-11-19).
     for routine in ROUTINES {
         assert_eq!(classify(routine), ActionClass::Routine, "{routine}");
     }
@@ -256,7 +256,7 @@ const SESSION_TOOLS: [&str; 3] = [
     "ManageAgentSession",
 ];
 
-/// Owner decision 2026-11-19: a connected agent may start and drive the
+/// Decided 2026-11-19: a connected agent may start and drive the
 /// sandboxed coder without a write charge, since its sandbox time and model
 /// calls are billed to the caller on their own. Only the caller's AI credit
 /// is checked, and every other code run stays refused.
@@ -444,7 +444,7 @@ fn every_tool_the_import_toolsets_register_is_free() {
 
 #[tokio::test]
 async fn imports_are_free_however_large_and_never_reach_the_gate() {
-    // Owner decision 2026-11-10: imports are free however they happen.
+    // Decided 2026-11-10: imports are free however they happen.
     let gate = Gate::new(Err(()));
     let actions = AgentActions::new(Some(gate.clone() as Arc<dyn ActionGate>), None);
     let mut rows = String::from("name,domain\n");
@@ -529,7 +529,7 @@ async fn managing_connections_never_costs_credits() {
     assert!(gate.asked.lock().unwrap().is_empty());
 }
 
-/// Owner decision 2026-11-19: a connected agent creates, changes and runs
+/// Decided 2026-11-19: a connected agent creates, changes and runs
 /// its person's own routines with no write charge, since each run is billed
 /// to the owner as Automation work when it runs. Creating and running check
 /// the caller's Automation credit; changing (pausing) never does.
@@ -630,7 +630,7 @@ async fn the_rate_limit_holds_for_routines() {
     assert_eq!(credit.asked.lock().unwrap().len(), 1);
 }
 
-/// Deletes always ask first (owner decision 2026-11-19); over MCP there is
+/// Deletes always ask first (decided 2026-11-19); over MCP there is
 /// no card, so deleting a routine is sent to the workspace, never run and
 /// never charged, whatever the caller's credit.
 #[tokio::test]
@@ -649,7 +649,7 @@ async fn deleting_a_routine_is_sent_to_the_workspace_to_confirm() {
     assert!(credit.asked.lock().unwrap().is_empty());
 }
 
-/// Every delete asks first (owner decision 2026-11-19), by the in-app
+/// Every delete asks first (decided 2026-11-19), by the in-app
 /// approval gate's own rule, metered or not: over MCP it is refused with the
 /// confirm text, never charged and never run. A read-only query still runs.
 #[tokio::test]

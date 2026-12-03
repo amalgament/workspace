@@ -46,7 +46,7 @@ async fn prepaid_deployment_refuses_unscoped_provider_calls_before_network() {
     assert_eq!(funded_transport.calls.load(Ordering::SeqCst), 1);
 }
 
-/// Session names and activity lines are platform overhead (owner decision,
+/// Session names and activity lines are platform overhead (decided
 /// 2026-11-19). A prepaid transport sends them with no funded scope, even
 /// from inside one, while a customer's agent turn still needs its funded
 /// scope and is refused without one.

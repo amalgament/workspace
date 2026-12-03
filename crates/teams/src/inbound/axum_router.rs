@@ -259,7 +259,7 @@ async fn refuse_programs<Auth: MacroAuthorizationService>(
 }
 
 /// [`refuse_programs`] for an invitation, which emails people outside the
-/// workspace (owner decision, 2026-11-25): only a person in their own
+/// workspace (decided 2026-11-25): only a person in their own
 /// signed-in session sends it, so a user API key or an API token is refused
 /// too.
 async fn refuse_outward_programs<Auth: MacroAuthorizationService>(

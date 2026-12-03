@@ -32,7 +32,7 @@ pub use inputs::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CalendarProgramCaller(pub bool);
 
-/// What such a caller is told (owner decision, 2026-11-25). Kept identical
+/// What such a caller is told (decided 2026-11-25). Kept identical
 /// to `macro_authorization::PROGRAM_OUTWARD_REFUSAL`.
 pub const PROGRAM_OUTWARD_REFUSAL: &str = "This sends to people outside the workspace, so a person has to do it. Ask in chat, or use the workspace app.";
 

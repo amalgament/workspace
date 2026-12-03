@@ -135,7 +135,7 @@ pub(super) struct Agent37ManagerState {
     /// when it is not [`IDLE_TIMEOUT`]. Set once, before anything runs.
     idle_timeout: OnceLock<Duration>,
     /// Set for opencode runners: an idle instance is deleted, not stopped.
-    /// A stopped instance keeps billing its disk (owner rule, 2026-12-02: a
+    /// A stopped instance keeps billing its disk (rule since 2026-12-02: a
     /// sandbox bills only while someone is using it), and a runner holds
     /// nothing the chat needs to go on: its history is the session's frame
     /// log, which the in-process agent rebuilds from when the runner is gone.
@@ -608,7 +608,7 @@ impl Agent37ContainerManager {
     }
 
     /// Save an idle coding sandbox's workspace to `archives` and delete its
-    /// instance, instead of stopping it (owner rule, 2026-12-02: a sandbox
+    /// instance, instead of stopping it (rule since 2026-12-02: a sandbox
     /// bills only while someone is using it). The next prompt rebuilds it
     /// from the archive ([`ContainerManager::restore`]). Not for runners,
     /// which keep nothing and are deleted when idle anyway.

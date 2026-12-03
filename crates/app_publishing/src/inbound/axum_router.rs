@@ -223,7 +223,7 @@ where
     Authorization: MacroAuthorizationService,
 {
     // Publishing puts the app at a link for people outside the workspace:
-    // only a person in their own session does it (owner decision,
+    // only a person in their own session does it (decided
     // 2026-11-25); a program, API key or token is refused.
     if !user.authorization.may_reach_outside(&headers) {
         return Err((

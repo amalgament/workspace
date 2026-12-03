@@ -23,7 +23,7 @@ describe('outside-action notices', () => {
     const notice = routineOutsideActionNotice() ?? '';
     expect(notice).toContain('Reads count too.');
     expect(notice).toContain('Billing shows the current allowance and prices.');
-    // Apps in the most expensive tier are never free (owner decision 2026-11-10).
+    // Apps in the most expensive tier are never free (decided 2026-11-10).
     expect(notice).toContain('are never free and cost more');
     // No numbers that could go stale before a charge.
     expect(notice).not.toMatch(/\d/);

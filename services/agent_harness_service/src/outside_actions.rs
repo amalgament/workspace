@@ -1,4 +1,4 @@
-//! Outside actions (owner decision 2026-11-10): a tool call a session
+//! Outside actions (decided 2026-11-10): a tool call a session
 //! makes to an app connected through our Composio or Pipedream account is
 //! admitted by the authentication service before the egress proxy sends it,
 //! and a charged one is finished after. Off unless `AMALGAMENT_OUTSIDE_ACTIONS`

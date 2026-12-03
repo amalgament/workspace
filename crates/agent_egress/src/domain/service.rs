@@ -307,7 +307,7 @@ impl<Sessions, Credentials, Tokens, Forward, Approvals>
     }
 
     /// Meter tool calls to apps connected through our Composio or Pipedream
-    /// account as outside actions (owner decision 2026-11-10). Without it,
+    /// account as outside actions (decided 2026-11-10). Without it,
     /// nothing is metered.
     pub fn with_outside_actions(
         mut self,
@@ -395,7 +395,7 @@ impl<Sessions, Credentials, Tokens, Forward, Approvals>
 
     /// Read each owner's Ask first choice from `settings`: in a turn the
     /// owner prompted, a call that changes things waits for their card
-    /// unless they turned Ask first off (owner decision, 2026-11-20).
+    /// unless they turned Ask first off (decided 2026-11-20).
     pub fn with_ask_first(
         mut self,
         settings: Arc<dyn crate::domain::ports::OwnerAskFirst>,

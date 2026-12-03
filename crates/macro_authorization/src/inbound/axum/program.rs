@@ -29,14 +29,14 @@ pub fn is_program_run(attribution: CredentialAttribution, headers: &HeaderMap) -
 }
 
 /// The refusal a route that reaches people outside the workspace gives a
-/// program (owner decision, 2026-11-25): updating or inviting to an event,
+/// program (decided 2026-11-25): updating or inviting to an event,
 /// answering one, changing a booking, inviting to a team, sharing publicly.
 /// A person in their own session is unchanged.
 pub const PROGRAM_OUTWARD_REFUSAL: &str = "This sends to people outside the workspace, so a person has to do it. Ask in chat, or use the workspace app.";
 
 /// Whether `user` may make a change that reaches people outside the
 /// workspace from this request: only a person in their own signed-in
-/// session, with no program behind it (owner decision, 2026-11-25). A user
+/// session, with no program behind it (decided 2026-11-25). A user
 /// API key, an API JWT, an account manager's key, an agent's or a routine's
 /// credential and the code-mode runtime are all refused. An internal
 /// service acting for the person (`internal`) is the platform itself, whose

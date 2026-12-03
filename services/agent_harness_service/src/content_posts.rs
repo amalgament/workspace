@@ -4,7 +4,7 @@
 //! `enable-content-scheduler` flag.
 //!
 //! A scheduled post reaches people outside the workspace, so it never goes
-//! out without its owner's own click on a card (owner decision,
+//! out without its owner's own click on a card (decided
 //! 2026-11-25). The card is the same held action the approval page
 //! (`/app/approvals/{id}`) decides, kept open until a little after the
 //! post's time rather than the usual 30 minutes, and bound to the post's

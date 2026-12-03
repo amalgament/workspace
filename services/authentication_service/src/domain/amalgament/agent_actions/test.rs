@@ -770,7 +770,7 @@ async fn an_unlinked_user_is_not_metered() {
 
 #[tokio::test]
 async fn an_admission_that_asks_to_charge_an_import_is_refused() {
-    // Owner decision 2026-11-10: imports are free however they happen.
+    // Decided 2026-11-10: imports are free however they happen.
     let bridge = bridge(Ok(CreditDecision::Allowed), true);
     let ledger = Ledger::default();
     let request = ActionRequest {
@@ -1227,7 +1227,7 @@ async fn listed_staff_outside_calls_are_unbilled_up_to_the_staff_cap() {
     ));
 }
 
-// Self-only outside actions (owner decision 2026-11-21): before a purchase
+// Self-only outside actions (decided 2026-11-21): before a purchase
 // only they run, up to the allowance; after one they count like any other.
 
 const SPLIT_LIMITS: OutsideLimits = OutsideLimits {

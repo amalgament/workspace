@@ -138,7 +138,7 @@ Every conversation turn of a user's session runs on direct tools
 (`ai_tools::tools_for(AiHost::AgentSession)`: eager tools plus `SearchTools` and
 `LoadTools`), with no code mode: `chat_tools::WithoutCodeMode` drops
 `ExecuteCode`, `DescribeCodeTools` and `ReadCodeDocs` from the session's MCP
-tools, and no SDK documentation is picked (owner decision, 2026-11-25: the chat
+tools, and no SDK documentation is picked (decided 2026-11-25: the chat
 AI works like an MCP client). No turn runs code mode, unseen ones included.
 Summaries advertise no tools.
 

@@ -37,7 +37,7 @@ fn invalid_request(message: impl Into<String>) -> async_graphql::Error {
 pub struct ProgramCaller(pub bool);
 
 /// What a program is told when it asks to share an item with anyone who has
-/// the link (owner decision, 2026-11-25): a person has to do it.
+/// the link (decided 2026-11-25): a person has to do it.
 pub const PROGRAM_PUBLIC_SHARE_REFUSAL: &str = "This sends to people outside the workspace, so a person has to do it. Ask in chat, or use the workspace app.";
 
 /// Validate a standard mutation batch for size and duplicate entity references.

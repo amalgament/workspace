@@ -224,12 +224,12 @@ pub struct Config {
     pub mcp_allowed_redirect_hosts: McpAllowedRedirectHosts,
 
     /// Charge agent writes over public MCP to the workspace's platform credits
-    /// and refuse code runs for connected agents (owner decision 2026-11-06).
+    /// and refuse code runs for connected agents (decided 2026-11-06).
     /// Needs the authentication service key; off by default.
     #[macro_config_default(false)]
     pub amalgament_agent_actions: bool,
     /// Meter tool calls sessions make to apps connected through our Composio
-    /// or Pipedream account as outside actions (owner decision 2026-11-10).
+    /// or Pipedream account as outside actions (decided 2026-11-10).
     /// Needs the authentication service key; off by default.
     #[macro_config_default(false)]
     pub amalgament_outside_actions: bool,

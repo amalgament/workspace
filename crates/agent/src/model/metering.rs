@@ -118,7 +118,7 @@ impl ModelLimits {
     }
 }
 
-/// The output tokens a funded attempt is held for (owner decision
+/// The output tokens a funded attempt is held for (decided
 /// 2026-11-21), under its wire `max_tokens`: what a step typically writes.
 /// Output past it is still charged at settlement (an `ai_hold_overrun`).
 pub const OUTPUT_HOLD_TOKENS: u64 = 8_192;

@@ -453,7 +453,7 @@ mod code_mode {
         "ReadContent",
     ];
     /// Everything but the code executor: ChatGPT drives agent sessions too
-    /// (owner decision 2026-11-19).
+    /// (decided 2026-11-19).
     const CHATGPT_TOOLS: [&str; 5] = [
         "EditDocument",
         "ListCalendarEvents",
@@ -1240,7 +1240,7 @@ mod code_mode {
         }
     }
 
-    /// Owner decision 2026-11-19: a connected agent on a metered deployment
+    /// Decided 2026-11-19: a connected agent on a metered deployment
     /// (standard mode, agent actions on), ChatGPT included, starts the
     /// sandboxed coder as the person it authenticated as, with that person's
     /// AI credit checked and no write charged; code runs stay refused.
@@ -1405,7 +1405,7 @@ mod code_mode {
         serde_json::json!({"routineId": "routine"})
     );
 
-    /// Owner decision 2026-11-19: over MCP a person's agent creates and runs
+    /// Decided 2026-11-19: over MCP a person's agent creates and runs
     /// their own routine as them, with their credit checked and no write
     /// charged; deleting one is sent to the workspace to confirm, and code
     /// runs stay refused.

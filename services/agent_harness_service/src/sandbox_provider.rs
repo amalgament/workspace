@@ -97,7 +97,7 @@ pub(crate) fn agent37_containers(
 }
 
 /// Minutes an idle runner is kept when `AGENT37_RUNNER_IDLE_MINUTES` is
-/// unset (owner decision 2026-11-22: an open but abandoned chat stops
+/// unset (decided 2026-11-22: an open but abandoned chat stops
 /// charging after a few minutes).
 pub(crate) const DEFAULT_RUNNER_IDLE_MINUTES: u64 = 10;
 

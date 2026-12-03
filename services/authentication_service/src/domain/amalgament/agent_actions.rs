@@ -1,5 +1,5 @@
 //! Agent actions over MCP charged to a linked platform organization's
-//! credits (owner decision 2026-11-06). Reads are never admitted here. Before a write, the harness asks
+//! credits (decided 2026-11-06). Reads are never admitted here. Before a write, the harness asks
 //! [`TeamBridge::admit_agent_action`]: the organization's free daily
 //! allowance covers write and bulk units first, and anything past it needs
 //! the platform's credit check. Charged units are recorded and batched with
@@ -157,10 +157,10 @@ pub enum OutsideAdmission {
     },
 }
 
-/// Settings for outside actions (owner decision 2026-11-10): 50 free a day per
+/// Settings for outside actions (decided 2026-11-10): 50 free a day per
 /// organization at launch, at most 2,000 a day, free or charged, and at most
 /// 100 in one run. Before any purchase, only self-only ones run, 10 a day
-/// (owner decision 2026-11-21).
+/// (decided 2026-11-21).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutsideLimits {
     pub free_per_day: i64,
@@ -217,7 +217,7 @@ impl<V: PlatformCredits + PlatformMemberVerifier, R: TeamMemberLinks> TeamBridge
         request: ActionRequest,
         free_per_day: i64,
     ) -> Result<AgentActionAdmission, BridgeError> {
-        // Imports are free however they happen (owner decision 2026-11-10),
+        // Imports are free however they happen (decided 2026-11-10),
         // so an admission that asks to charge one is refused.
         if request.import_units != 0
             || [request.writes, request.bulk_units]
@@ -238,7 +238,7 @@ impl<V: PlatformCredits + PlatformMemberVerifier, R: TeamMemberLinks> TeamBridge
             Err(error) => return Err(error),
         };
         // A staff support seat's writes are never charged and never take the
-        // organization's free writes (owner decision 2026-11-13), and are
+        // organization's free writes (decided 2026-11-13), and are
         // counted only against a daily backstop. The platform is still asked,
         // on every write, whether support access stands: a client owner who
         // ends it stops the seat's next write, not the next sign-in.
@@ -266,7 +266,7 @@ impl<V: PlatformCredits + PlatformMemberVerifier, R: TeamMemberLinks> TeamBridge
             }
             return Ok(AgentActionAdmission::Allowed { action: None });
         }
-        // Listed unlimited staff working as themselves (owner decision
+        // Listed unlimited staff working as themselves (decided
         // 2026-11-13): asked of the platform on every write, never charged,
         // never from the organization's free writes; counted only against
         // the staff backstop.
@@ -381,7 +381,7 @@ impl<V: PlatformCredits + PlatformMemberVerifier, R: TeamMemberLinks> TeamBridge
     }
 
     /// [`Self::admit_outside_action`] for a call that may be self-only
-    /// (owner decision 2026-11-21). Before the organization has ever bought
+    /// (decided 2026-11-21). Before the organization has ever bought
     /// credits the platform refuses every outside action; a self-only call
     /// runs anyway while the day's free count, with it, is within
     /// [`OutsideLimits::self_free_before_purchase`]. Every other rule (the
@@ -454,7 +454,7 @@ impl<V: PlatformCredits + PlatformMemberVerifier, R: TeamMemberLinks> TeamBridge
         }
         let day = Utc::now().date_naive();
         // A premium call (an app in the most expensive tier) is never free
-        // (owner decision 2026-11-10), so it takes no free slot.
+        // (decided 2026-11-10), so it takes no free slot.
         let limits = if premium {
             OutsideLimits {
                 free_per_day: 0,

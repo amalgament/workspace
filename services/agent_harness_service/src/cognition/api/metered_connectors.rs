@@ -1,4 +1,4 @@
-//! Outside actions in chat (owner decision 2026-11-10): a chat agent's call
+//! Outside actions in chat (decided 2026-11-10): a chat agent's call
 //! to an app connected through our Composio or Pipedream account is admitted
 //! before it runs and charged only when it succeeds. Tools from servers a
 //! person connected themselves are not metered. Only chat's composition wraps

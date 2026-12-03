@@ -71,7 +71,7 @@ pub(super) async fn stop_reaped(
 }
 
 /// An idle runner is deleted, not stopped: a stopped instance keeps billing
-/// its disk (owner rule, 2026-12-02: a sandbox bills only while someone is
+/// its disk (rule since 2026-12-02: a sandbox bills only while someone is
 /// using it). The chat goes on without it; its next attach finds no runner
 /// and runs in process, rebuilt from the session's frame log. A failed
 /// delete falls back to a stop, and the stopped-disk sweep deletes it later.

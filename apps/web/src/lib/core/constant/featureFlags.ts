@@ -574,7 +574,7 @@ export const ENABLE_GRAPHQL_BACKFILL = defineFlag({
   default: true,
 }).enabled;
 
-// Amalgament: calls hidden for now (owner decision, 2026-11-12).
+// Amalgament: calls hidden for now (decided 2026-11-12).
 export const ENABLE_CALLS = false;
 
 export const enableQuickCalls = defineFlag({

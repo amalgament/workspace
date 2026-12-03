@@ -215,7 +215,7 @@ pub enum ApiError {
     /// The service's answer.
     Domain(Error),
     /// A program asked for a change that tells people outside the workspace
-    /// (owner decision, 2026-11-25): a person has to make it.
+    /// (decided 2026-11-25): a person has to make it.
     ProgramOutward,
 }
 impl From<Error> for ApiError {

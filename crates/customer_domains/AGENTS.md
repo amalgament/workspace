@@ -2,7 +2,7 @@
 
 ## What it is
 
-Hostnames a business connects (e.g. `tools.example.com`) so its published apps are served on its own domain (Amalgament). There is no default domain (owner decision 2026-11-19). Mirrors the hostname rules of the `amalgament-publish` repository's `src/lib/domains.ts`.
+Hostnames a business connects (e.g. `tools.example.com`) so its published apps are served on its own domain (Amalgament). There is no default domain (decided 2026-11-19). Mirrors the hostname rules of the `amalgament-publish` repository's `src/lib/domains.ts`.
 
 ## How it works
 

@@ -494,4 +494,4 @@ reminder dispatch, team availability, and provider/Postgres persistence.
 
 - Rules: `.agents/rules/rust/architecture.md`, `.agents/rules/rust/db.md`
 
-- Every route here that reaches people outside the workspace refuses, with `macro_authorization::PROGRAM_OUTWARD_REFUSAL`, any caller but a person in their own session or an internal service for them (`may_reach_outside`; owner decision 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token. Holding these for approval instead is planned.
+- Every route here that reaches people outside the workspace refuses, with `macro_authorization::PROGRAM_OUTWARD_REFUSAL`, any caller but a person in their own session or an internal service for them (`may_reach_outside`; decided 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token. Holding these for approval instead is planned.

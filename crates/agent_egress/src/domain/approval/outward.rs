@@ -1,5 +1,5 @@
 //! Anything that leaves the workspace needs the person's own approval
-//! (owner decision, 2026-11-25).
+//! (decided 2026-11-25).
 //!
 //! A call that reaches people or systems outside the workspace waits for a
 //! card in every turn, the owner's own included, whatever their Ask first
@@ -41,7 +41,7 @@ pub const MACRO_OUTWARD_TOOLS: &[&str] = &[
     "AddDomainRecords",
     // Reach the open web: whatever the URL or query carries leaves the
     // workspace, and text the agent read can put workspace data there
-    // (owner decision, 2026-11-25: every call in an agent turn gets a card;
+    // (decided 2026-11-25: every call in an agent turn gets a card;
     // no exception for a URL the person typed, which the gate cannot see).
     "WebFetch",
     "WebSearch",

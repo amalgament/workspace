@@ -1,6 +1,6 @@
 //! Admission of an agent's write over MCP against its linked platform
 //! organization's credits: the free daily allowance first, then the
-//! platform's credit check (owner decision 2026-11-06).
+//! platform's credit check (decided 2026-11-06).
 
 use uuid::Uuid;
 

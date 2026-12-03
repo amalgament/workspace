@@ -40,7 +40,7 @@ MCP app, a custom server, or a GitHub installation token) on each request.
   which the harness stamps on the usage as `agent_turn_id` (attribution
   only; each request stays its own funded run).
 - `src/domain/sandbox_tools.rs`: a managed sandbox (`SessionOrigin::ManagedSandbox`)
-  works on direct tools (owner decision, 2026-11-27): it is listed
+  works on direct tools (decided 2026-11-27): it is listed
   `MacroCatalog::ManagedSandbox`, `direct_tools::DIRECT_STARTER_TOOLS` plus
   `MANAGED_SANDBOX_MACRO_TOOLS` (lookups, skills, team memory, apps and the
   code-project tools) of Macro's server, then the meta-tools, which the
@@ -128,7 +128,7 @@ MCP app, a custom server, or a GitHub installation token) on each request.
   must run again after approval (a persistent held runner for egress calls
   is a follow-up).
 
-- `src/domain/approval/deletes.rs`: deletes always ask (owner decision,
+- `src/domain/approval/deletes.rs`: deletes always ask (decided
   2026-11-19). A Macro tool named `Delete*`/`Remove*`, `MoveToTrash`,
   `DropDraft`, `DisconnectConnection`, or a `QueryDatabase` whose SQL says
   DELETE/DROP/TRUNCATE as its own words (`database_sql::statement_deletes`;
@@ -141,7 +141,7 @@ MCP app, a custom server, or a GitHub installation token) on each request.
   exact request, card then rerun as in `approval/program.rs`).
 
 - `src/domain/approval/outward.rs`: anything that leaves the workspace asks
-  (owner decision, 2026-11-25). `sends_outward` names it: on Macro's server
+  (decided 2026-11-25). `sends_outward` names it: on Macro's server
   `MACRO_OUTWARD_TOOLS` (confirmed sends and creates, calendar updates,
   workspace invitations, `CallConnection`, `PublishApp`) plus
   `CreateCalendarEvent` with guests, `ChangeBooking` but attendance,
@@ -162,7 +162,7 @@ MCP app, a custom server, or a GitHub installation token) on each request.
   program's direct Macro SDK calls that reach people (guest invitations,
   calendar updates), and `WebFetch` to a URL that carries data.
 
-- `src/domain/approval/ask_first.rs`: Ask first (owner decision,
+- `src/domain/approval/ask_first.rs`: Ask first (decided
   2026-11-20). Each person's choice (`agent_session::domain::ask_first`, off
   for anyone who never chose (off for launch, 2026-11-21), `GET/PUT /agent-ask-first`, which a program
   may not turn off) is read through the `OwnerAskFirst` port only for a call
@@ -233,7 +233,7 @@ the owner's own turn it runs; in a turn anyone else prompted it is held through
 (standing approvals apply) and refused with `GitNotApproved` (403) unless
 approved. "Anyone else" includes nobody: a system turn (a notification or
 automation waking the session) and a bot's turn on nobody's behalf are held
-too, even in the owner's own session, and the card says why (owner decision,
+too, even in the owner's own session, and the card says why (decided
 2026-11-18: such a turn can carry other people's content). One
 card covers one operation (fetch or push) for the rest of its turn
 (`GitTurnApprovals`, in memory per replica, keyed by session, turn action id
@@ -247,7 +247,7 @@ its sandbox (`AgentKind::egress_token_origin`); an external bind or an
 in-process agent mints `Other`, and a grant read by session id is `Other`.
 
 The approval rule is on for every provider, with every sandbox switch off
-(owner decision, 2026-11-18). It is the one intended behaviour
+(decided 2026-11-18). It is the one intended behaviour
 change with the switches off: git in a turn someone other than the owner
 prompted now waits for the owner's approval on Daytona and local sessions
 too. The owner's own turn is unchanged

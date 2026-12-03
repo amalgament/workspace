@@ -55,7 +55,7 @@ pub async fn post_referral_invite_handler<
 ) -> Result<StatusCode, axum::response::Response> {
     use axum::response::IntoResponse as _;
     // An invitation emails someone outside the workspace: only a person in
-    // their own session sends it (owner decision, 2026-11-25).
+    // their own session sends it (decided 2026-11-25).
     if !authorization.authorization.may_reach_outside(&headers) {
         return Err((
             axum::http::StatusCode::FORBIDDEN,

@@ -221,7 +221,7 @@ pub trait WorkerOutsideMeter: Send + Sync + 'static {
 }
 
 /// One custom-connection change that names a person to reach, to hold for
-/// its person's approval (owner decision, 2026-11-25: held, not refused).
+/// its person's approval (decided 2026-11-25: held, not refused).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PersonWrite {
     /// Whose rights the run uses; only they approve it.

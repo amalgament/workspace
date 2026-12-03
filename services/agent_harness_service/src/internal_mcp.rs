@@ -170,7 +170,7 @@ const CODE_MODE_TOOLS: [&str; 3] = ["ExecuteCode", "DescribeCodeTools", "ReadCod
 /// (`x-amalgament-catalog: direct`, which only narrows); the sandboxed coder
 /// always works on them, told by its session token: minted for a managed
 /// sandbox, and already matched to the session by `authenticate` before any
-/// handler runs (owner decision, 2026-11-27).
+/// handler runs (decided 2026-11-27).
 fn asks_for_direct_tools(context: &rmcp::service::RequestContext<rmcp::RoleServer>) -> bool {
     let Some(parts) = context.extensions.get::<axum::http::request::Parts>() else {
         return false;

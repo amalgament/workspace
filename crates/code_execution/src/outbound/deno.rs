@@ -457,7 +457,7 @@ struct ChildContext<'a> {
 }
 
 /// Whether a session program asks the harness before its first change.
-/// Off for launch (owner decision, 2026-11-21: Ask first is off): the ask
+/// Off for launch (decided 2026-11-21: Ask first is off): the ask
 /// path fails for in-app sessions, so a program's changes are sent without
 /// asking, as before 5.1. Its deletes still ask, per call. Turning this back
 /// on needs the in-app ask fixed first (`agent_code_mode`'s `AGENTS.md`).

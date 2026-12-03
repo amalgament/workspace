@@ -44,7 +44,7 @@ slug it pins at its current window (the larger of the window and a stated
 provider limit, else 1.03 x the window), and an uncounted prompt is then
 held for the smaller of its bytes and that window. No passing record means
 the bytes are held; it no longer refuses anything. Another model's probe on the
-same slug never counts. The non-Claude lineup is short (owner decision
+same slug never counts. The non-Claude lineup is short (decided
 2026-11-19): a model is allowed only after it passes the model capability
 test (one production chat turn with tools), on a US-hosted slug with zero
 data retention, never its lab's own endpoint; candidates are added not

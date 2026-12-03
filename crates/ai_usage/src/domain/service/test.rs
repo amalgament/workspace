@@ -527,7 +527,7 @@ async fn usage_on_a_team_provider_key_is_recorded_against_it_and_never_counted()
     assert_eq!(repo.rows.lock().unwrap()[0].agent_api_key_id, Some(key));
 }
 
-/// Session names and activity lines are platform overhead (owner decision,
+/// Session names and activity lines are platform overhead (decided
 /// 2026-11-19): recorded and priced for cost tracking, against the owner,
 /// but never counted, so no batch or settlement charges the customer. A
 /// customer's own agent turn is still counted.

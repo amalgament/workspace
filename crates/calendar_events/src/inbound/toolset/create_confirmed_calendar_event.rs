@@ -16,7 +16,7 @@
 //! calendar, or in a guest's inbox, before the user has seen it.
 //!
 //! The gate is the person's own approval of this exact event, checked on the
-//! server (owner decision, 2026-11-25), as for `SendConfirmedEmail`: the tool
+//! server (decided 2026-11-25), as for `SendConfirmedEmail`: the tool
 //! runs only when [`RequestContext::person_approved`] says the person clicked
 //! Approve on the card that showed it. `userConfirmation` is still required,
 //! but it is model-written text and never authorizes anything.

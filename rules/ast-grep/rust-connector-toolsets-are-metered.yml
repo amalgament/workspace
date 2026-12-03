@@ -15,7 +15,7 @@ files:
 ignores:
   - crates/mcp_select/**
   - services/agent_harness_service/src/cognition/api/tool_selection.rs
-  # Imports are free however they happen (owner decision 2026-11-10).
+  # Imports are free however they happen (decided 2026-11-10).
   - crates/import/src/domain/service.rs
   - crates/import/src/outbound/mcp_slack_source.rs
   - '**/test.rs'

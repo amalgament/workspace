@@ -502,7 +502,7 @@ impl SandboxInstances for Agent37Instances<'_> {
 
 /// The stopped-disk sweep. A stopped agent37 instance still bills its disk,
 /// so one idle [`crate::domain::sandbox_billing::STOPPED_DISK_IDLE_LIMIT`]
-/// (owner rule, 2026-12-02: one day; it was 14) is deleted, but only when its work
+/// (rule since 2026-12-02: one day; it was 14) is deleted, but only when its work
 /// was saved back at its last stop (`work_state.sh`: no uncommitted change,
 /// no stash, every local branch pushed to its upstream). Deleting loses the
 /// sandbox's disk only: the repository or code project is untouched, and the
@@ -619,7 +619,7 @@ pub(super) async fn sweep_stopped(
 /// The runner manager's stopped-disk sweep: any stopped runner of its own
 /// past the sweep's minimum age is deleted, whatever its work state. A runner
 /// holds no work: the chat's history is the session's frame log, and the chat
-/// goes on in process once its runner is gone (owner rule, 2026-12-02: a
+/// goes on in process once its runner is gone (rule since 2026-12-02: a
 /// sandbox bills only while someone is using it). Idle runners are deleted
 /// when they go idle (`stops` module); this deletes the ones left stopped
 /// before that, or by a failed delete. Only this manager's runners are

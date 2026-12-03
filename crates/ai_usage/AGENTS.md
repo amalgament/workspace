@@ -30,7 +30,7 @@ flexible admin query API.
   runs no AI unpaid; the Amalgament deployment uses it). The one exception is
   `PLATFORM_OVERHEAD_AI_FEATURES` (session names, activity lines, Auto-mode
   routing, and the per-turn Jev routing for SDK documentation, skills and the
-  Auto model, owner decision 2026-11-19; the last three reach the decisions
+  Auto model, decided 2026-11-19; the last three reach the decisions
   route through the internal-only `x-internal-decision-feature` header): recorded and priced but never counted under any
   policy, and the agent crate's prepaid transport sends them in a
   `NonFinancial(InternalWork)` scope instead of a funded one. Admission is

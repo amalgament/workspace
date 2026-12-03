@@ -36,7 +36,7 @@ where
 mod test;
 
 /// Why a program may not send this way: a person has to approve an email
-/// before it leaves (owner decision, 2026-11-25), as with the `SendEmail`
+/// before it leaves (decided 2026-11-25), as with the `SendEmail`
 /// tool.
 pub const PROGRAM_SEND_REFUSAL: &str = "A program cannot send email here: the person has to approve it first. In an agent session, present it with execution.reviews.create({kind: 'email', ...}) and return the review's reference, or call macro.email.sendConfirmed, which shows the person a card for this exact email and sends once they approve it. A routine's step calls macro.email.sendConfirmed too: with nobody present, the email waits for the person's approval in their workspace inbox and goes out, once, the moment they approve it.";
 

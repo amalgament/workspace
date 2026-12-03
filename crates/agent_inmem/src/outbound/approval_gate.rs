@@ -83,7 +83,7 @@ impl<Sessions, Store, Signals, Announcer> OwnerApprovalGate<Sessions, Store, Sig
 
     /// Read each owner's Ask first choice from `settings`: in a turn the
     /// owner prompted, a call that changes things waits for their card
-    /// unless they turned Ask first off (owner decision, 2026-11-20).
+    /// unless they turned Ask first off (decided 2026-11-20).
     #[must_use]
     pub fn with_ask_first(mut self, settings: Arc<dyn OwnerAskFirst>) -> Self {
         self.ask_first = Some(settings);
@@ -162,7 +162,7 @@ where
         };
         tracing::info!(%session, tool, ?actor, "resolved tool actor");
         // A delete always waits for the owner's card, in their own turn too
-        // (owner decision, 2026-11-19): the model never decides a request
+        // (decided 2026-11-19): the model never decides a request
         // already covered it. So does adding an outside system (a custom
         // MCP server), whose card shows the exact address.
         let deleting = always_asks(MACRO_SERVER_SLUG, tool, arguments);
@@ -171,7 +171,7 @@ where
         // decision, 2026-11-25): text in something the agent read must
         // never be able to send email on the owner's behalf.
         let outward = sends_outward(MACRO_SERVER_SLUG, tool, arguments);
-        // Ask first (owner decision, 2026-11-20): in the owner's own turn, a
+        // Ask first (decided 2026-11-20): in the owner's own turn, a
         // call that changes things waits for their card unless they turned
         // it off. A turn somebody else prompted keeps the hold below.
         let owners_own_turn =

@@ -1,5 +1,5 @@
 //! The person's own approval of a program's confirmed send or create
-//! (owner decision, 2026-11-25): anything that leaves the workspace needs a
+//! (decided 2026-11-25): anything that leaves the workspace needs a
 //! real, server-verified approval, and text the model writes never counts.
 //!
 //! A program in an agent session that calls `macro.email.sendConfirmed` or

@@ -187,7 +187,7 @@ mod test {
     #[test]
     fn professional_user_defaults_to_the_paid_default_and_has_everything() {
         let pro = access(&[PermissionId::ReadProfessionalFeatures]);
-        // The paid default is Haiku (owner decision 2026-11-11); the other
+        // The paid default is Haiku (decided 2026-11-11); the other
         // models stay selectable.
         assert_eq!(pro.best_model(), PAID_DEFAULT_MODEL);
         assert_eq!(PAID_DEFAULT_MODEL, "anthropic/claude-haiku-4-5");

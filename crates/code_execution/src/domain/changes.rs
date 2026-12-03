@@ -1,6 +1,6 @@
 //! Which SDK operations a session program asks about under Ask first, so a
 //! program's `macro.routines.create` waits for the owner's card the way the
-//! in-app `CreateRoutine` tool does (owner decision, 2026-11-20: with Ask
+//! in-app `CreateRoutine` tool does (decided 2026-11-20: with Ask
 //! first on, the AI asks before anything that creates or changes things).
 //!
 //! The bootstrap is handed the operations that may change something and,

@@ -1,7 +1,7 @@
 //! Research data (treg) bought for an organization, paid from the same
 //! prepaid credits as AI, at exactly its cost.
 //!
-//! Owner decision (2026-11-20): research is billed at cost, with no fee
+//! Decided 2026-11-20: research is billed at cost, with no fee
 //! and no margin, on the one credit bill. It rides the platform holds and
 //! message settlement AI attempts use:
 //!

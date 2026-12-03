@@ -21,7 +21,7 @@ use super::event_trigger::ActionTrigger;
 #[cfg(test)]
 mod test;
 
-/// The longest one run may take (owner decision 2026-11-10: a job's run stops
+/// The longest one run may take (decided 2026-11-10: a job's run stops
 /// after 15 minutes).
 pub const MAX_ACTION_TIME: Duration = Duration::minutes(15);
 /// The shortest gap allowed between two firings of one schedule.

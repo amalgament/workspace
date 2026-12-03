@@ -277,14 +277,14 @@ INERT_HOST = re.compile(r"^https://[a-z0-9.-]+\.invalid(/|$)")
 # (src/config.rs). It only reads feature flags with it, and the host below
 # does not resolve, so every flag reads as off. No other service may hold a
 # key: in the agent harness a key turns on suggestion and routine generation,
-# agent teammates and MCP analytics (owner decision 2026-11-17).
+# agent teammates and MCP analytics (decided 2026-11-17).
 POSTHOG_PLACEHOLDER_KEY = "disabled-no-posthog-project"
 POSTHOG_INERT_HOST = "https://posthog.invalid"
 POSTHOG_KEY_HOLDERS = {"document_storage_service"}
 # Server-side capture in the agent harness (LLM, MCP and error events,
 # services/agent_harness_service/src/server_analytics.rs) reads its own pair,
 # POSTHOG_CAPTURE_API_KEY and POSTHOG_CAPTURE_HOST, which turn on nothing but
-# capture (owner decision 2026-11-19). The key is the project's public token,
+# capture (decided 2026-11-19). The key is the project's public token,
 # the same one the web build ships (infra/amalgament/build-web.sh); it can
 # only send events. On unless settings say
 # `"posthog_server_analytics": false`.
@@ -801,7 +801,7 @@ def build_values(st: dict, queues: dict[str, str], bindings) -> dict[str, object
         # batch with AI cost is held (423).
         "AMALGAMENT_PER_MESSAGE_LINES": "true",
         # The standard model, priced at the rate card's flat 5 credits a
-        # message, and the paid default (owner decision 2026-11-11). Every
+        # message, and the paid default (decided 2026-11-11). Every
         # other model is priced by the platform from its cost. Both ids
         # Haiku is recorded under: direct (`claude-haiku-4-5`, and its dated
         # variants) and through OpenRouter (`openrouter/anthropic/<dotted id>`).
@@ -993,7 +993,7 @@ def build_values(st: dict, queues: dict[str, str], bindings) -> dict[str, object
         # (memory profile, call summaries, chat titles, Auto mode, projections,
         # dictation, duplicate checks): an organization with no platform
         # credits gets no AI at all, and one with credits is charged for all
-        # of it (owner decision, 2026-11-07). `true` would leave background AI
+        # of it (decided 2026-11-07). `true` would leave background AI
         # free on our keys; `false` admits unlimited AI on our keys. Settlement
         # (ENABLE_AI_USAGE_BILLING) stays off: the platform ledger charges.
         "ENABLE_AI_USAGE_ENFORCEMENT": "every_feature",
@@ -1013,7 +1013,7 @@ def build_values(st: dict, queues: dict[str, str], bindings) -> dict[str, object
         "ENABLE_NON_USER_OWNERS": "false",
         # Third-party integrations: ids are settings, secrets are operator TODOs.
         # App connections, imports and the AI's app tools go through Composio
-        # (owner decision, 2026-11-05); the Pipedream values stay as
+        # (decided 2026-11-05); the Pipedream values stay as
         # placeholders because the harness egress config still requires them.
         # Mail and calendar connect through the same Composio project
         # (docs/amalgament-composio-mail.md): email_service,
@@ -1510,7 +1510,7 @@ def sandbox_settings(st: dict) -> dict[str, str]:
     # Who runs on the runner (no PostHog flag key here): every chat when the
     # default is opencode, else the listed owners (Macro user ids). With a
     # runner template and no default named, every chat runs on opencode
-    # (owner decision, 2026-11-25: direct tools in the runner for every chat);
+    # (decided 2026-11-25: direct tools in the runner for every chat);
     # `inmem` stays a value to fall back to.
     runtime_default = agent37.get("ai_runtime_default")
     if runtime_default is None and "AGENT37_RUNNER_TEMPLATE" in runner:
@@ -1581,7 +1581,7 @@ def service_overrides(st: dict) -> dict[str, dict[str, object]]:
     if not isinstance(workers_enabled, bool):
         raise ValueError("workers_enabled must be true or false")
     # TestApp: the AI runs the apps it builds in the app_test_runner
-    # container (owner decision, 2026-11-25). On unless settings say
+    # container (decided 2026-11-25). On unless settings say
     # `"app_test_runs": false`; off, TestApp says test runs are not available.
     app_test_runs = st.get("app_test_runs", True)
     if not isinstance(app_test_runs, bool):
@@ -1671,7 +1671,7 @@ def service_overrides(st: dict) -> dict[str, dict[str, object]]:
         # Every Jev decision in the harness (memory privacy review, skills and
         # documentation selection, Auto model and mode choice, retitle checks,
         # routine conditions, trigger classification) runs on Workers AI's
-        # Clef Flash with these two (owner decision, 2026-11-20;
+        # Clef Flash with these two (decided 2026-11-20;
         # SystemOneJev::shared). The same pair turns on Clairic field
         # extraction. The token is Secrets Manager
         # amalgament/prod/cloudflare-workers-ai-token.
@@ -1761,7 +1761,7 @@ def service_overrides(st: dict) -> dict[str, dict[str, object]]:
         overrides.setdefault("calendar_service", {})["CALENDAR_SYNC_ENABLED"] = "true"
     if calendar["calendar_scope_enabled"]:
         overrides.setdefault("authentication-service", {})["CALENDAR_SCOPE_ENABLED"] = "true"
-    # Event-triggered routines for every business (owner decision,
+    # Event-triggered routines for every business (decided
     # 2026-11-19). The harness runs them only with AMALGAMENT_OUTSIDE_ACTIONS
     # on too (Config::event_routines_active), and with no PostHog key every
     # owner has them. On by default; settings `"event_routines_enabled": false`

@@ -57,7 +57,7 @@ on ENABLE_DATABASES ENABLE_FORMS ENABLE_DASHBOARDS \
 # Apps the AI writes over workspace data; needs the /apps routes deployed.
 on ENABLE_APPS
 
-# Event-triggered routines for every business (owner decision, 2026-11-19).
+# Event-triggered routines for every business (decided 2026-11-19).
 # The harness decides who may save and run them (EVENT_ROUTINES_ENABLED with
 # the outside-action meter, env/generate.py); this only shows the triggers.
 on ENABLE_EVENT_ROUTINES
@@ -77,9 +77,9 @@ on ENABLE_PIPEDREAM_MCP
 #   the upstream app's own usage billing screens.
 # - Sidebar promotions advertise upstream offers.
 # - Agent DMs with Cursor and Codex need those vendors' accounts.
-# - WhatsApp linking is hidden (owner decision, 2026-11-05).
+# - WhatsApp linking is hidden (decided 2026-11-05).
 # - Code reviews, git blame and bot management are developer surfaces,
-#   hidden for Amalgament (owner decision, 2026-11-12).
+#   hidden for Amalgament (decided 2026-11-12).
 # - Dictation: the server refuses it under prepaid credit until it is
 #   priced, so the microphone would only error.
 # - Ad tracking: the tag IDs in src/lib/analytics belong to the upstream

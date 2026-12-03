@@ -1,7 +1,7 @@
 //! Paying for sandbox machine time from the owner's prepaid credits.
 //!
 //! A managed sandbox costs money for every minute it exists on its provider.
-//! Owner decision (2026-11-19): that time comes out of the same credit bill
+//! Decided 2026-11-19: that time comes out of the same credit bill
 //! as AI, through the same platform holds and settlement
 //! (`ai_billing::domain::sandbox_time`). This module is the harness's side:
 //!
@@ -66,7 +66,7 @@ pub const RECONCILE_BATCH: u16 = 50;
 
 /// How long a stopped coding sandbox whose work was saved may sit idle
 /// before it is deleted. A stopped agent37 instance still bills its disk, so
-/// without this the cost has no end. Owner decision, 2026-11-19: 14 days;
+/// without this the cost has no end. Decided 2026-11-19: 14 days;
 /// replaced 2026-12-02 (a sandbox bills only while someone is using it): one
 /// day, long enough that a session picked up again the same day resumes its
 /// sandbox. Unsaved work is still never deleted. Runners are not judged by
@@ -81,7 +81,7 @@ pub const STOPPED_KEPT_ALERT_AFTER: Duration = Duration::from_secs(30 * 24 * 60 
 /// What the stopped-disk sweep does with a sandbox it would delete.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoppedDiskMode {
-    /// Delete it (owner decision, 2026-11-19).
+    /// Delete it (decided 2026-11-19).
     Delete,
     /// Only log and alert, deleting nothing: the configured fallback.
     AlertOnly,

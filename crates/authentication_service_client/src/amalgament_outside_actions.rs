@@ -1,5 +1,5 @@
 //! Admission of one outside action against its linked platform organization
-//! (owner decision 2026-11-10): a call a job or an agent makes to an app
+//! (decided 2026-11-10): a call a job or an agent makes to an app
 //! outside the workspace through our Composio or Pipedream account. Its free
 //! daily allowance and daily cap are counted first, then the platform decides.
 //! An admitted, charged action is finished with

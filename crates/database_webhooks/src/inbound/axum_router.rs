@@ -140,7 +140,7 @@ async fn refuse_programs<Authorization: MacroAuthorizationService>(
     };
     let program = match &principal {
         // A webhook sends the database's rows to an outside URL: only a
-        // person in their own session sets one up (owner decision,
+        // person in their own session sets one up (decided
         // 2026-11-25), so an API key or token is refused like a program.
         Some(macro_authorization::MacroAuthorization::User(user)) => {
             !user.is_human_session()

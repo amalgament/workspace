@@ -263,7 +263,7 @@ where
 
 /// Refuse a program's request to open a form to anyone with the link (a
 /// public audience): that reaches people outside the workspace, so a person
-/// has to do it (owner decision, 2026-11-25). A person in their own session,
+/// has to do it (decided 2026-11-25). A person in their own session,
 /// and any other audience, are unchanged.
 fn refuse_program_public<Authorization>(
     user: &SignedIn<Authorization>,

@@ -1,5 +1,5 @@
 //! Which SDK operations delete, so a session program's delete waits for the
-//! owner's card like an agent's delete tool does (owner decision,
+//! owner's card like an agent's delete tool does (decided
 //! 2026-11-19: every delete by an AI agent asks first).
 //!
 //! The bootstrap is handed [`DeleteRule`]s for the operations that may

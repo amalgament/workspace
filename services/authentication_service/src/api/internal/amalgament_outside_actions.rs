@@ -1,4 +1,4 @@
-//! Admission of one outside action (owner decision 2026-11-10), asked by
+//! Admission of one outside action (decided 2026-11-10), asked by
 //! the harness before a job or an agent calls an app outside the workspace
 //! through our Composio or Pipedream account. A charged action is finished
 //! through the agent-action `finish` route.

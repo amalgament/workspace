@@ -65,7 +65,7 @@ provider cost (plus markup for overage).
   hosts must close completed runs before enabling financial traffic.
 - `src/outbound/prepaid_run.rs`: `PrepaidRun`, the `agent::FundedRuns`
   adapter hosts give background AI so each provider attempt is funded and
-  each run closed. No funded prompt is refused for its size (owner decision
+  each run closed. No funded prompt is refused for its size (decided
   2026-11-21): a prompt over 20,000 tokens by its bytes is counted on
   Vercel's `count_tokens` (or Anthropic's, direct) and held for its count
   with a margin (`agent::PromptCount`): a listed Vercel Claude profile

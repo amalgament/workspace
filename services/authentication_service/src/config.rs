@@ -124,7 +124,7 @@ pub struct Config {
     pub amalgament_staff_daily_cap_usd: u32,
     /// Outside actions (calls a job or an agent makes to an app outside the
     /// workspace) free per platform organization per UTC day. 50 at launch,
-    /// 100 once Composio's base rate is confirmed (owner decision 2026-11-10).
+    /// 100 once Composio's base rate is confirmed (decided 2026-11-10).
     #[macro_config_default(50)]
     pub amalgament_outside_free_per_day: u32,
     /// Self-only outside actions (ones that touch only the person's own
@@ -136,11 +136,11 @@ pub struct Config {
     #[macro_config_default(10)]
     pub amalgament_outside_self_free_before_purchase: u32,
     /// The most outside actions, free or charged, per platform organization
-    /// per UTC day (owner decision 2026-11-10).
+    /// per UTC day (decided 2026-11-10).
     #[macro_config_default(2000)]
     pub amalgament_outside_daily_cap: u32,
     /// The most outside actions one run (a job's run or an agent turn) makes
-    /// (owner decision 2026-11-10).
+    /// (decided 2026-11-10).
     #[macro_config_default(100)]
     pub amalgament_outside_per_run_cap: u32,
     /// Admit new Outlook accounts only after the deployment is ready. Reconnect is separate.

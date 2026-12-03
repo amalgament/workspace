@@ -1,6 +1,6 @@
 //! The one System One decision model behind every Jev use in this process.
 //!
-//! Owner decision (2026-11-20): TypeSafe's Jev when `TYPESAFE_API_KEY`
+//! Decided 2026-11-20: TypeSafe's Jev when `TYPESAFE_API_KEY`
 //! is set, otherwise Cloudflare Workers AI's Clef Flash when
 //! `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are both set, otherwise
 //! none and every Jev-backed feature stays off. The memory privacy review

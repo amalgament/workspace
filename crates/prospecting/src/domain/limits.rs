@@ -1,4 +1,4 @@
-//! The spending limits for research, in one place (owner decision
+//! The spending limits for research, in one place (decided
 //! 2026-11-20: $2 a run and $10 a day per workspace, plus a $0.05 ceiling on
 //! any one call). Raising them is the owner's decision and is not offered in
 //! phase 1; when it is, these become the defaults.

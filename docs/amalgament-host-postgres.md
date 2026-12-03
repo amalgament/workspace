@@ -1,6 +1,6 @@
 # Amalgament: Postgres on the host
 
-Owner decision (2026-11-11): keep everything on AWS with no extra spend.
+Decided 2026-11-11: keep everything on AWS with no extra spend.
 `macrodb` (the workspace) and `fusionauth` (sign-in) move from Neon to a
 `postgres` service in the host's compose stack (`infra/amalgament/compose.yml`).
 Neon stays usable until the cutover, and rollback is a settings flip.
@@ -162,7 +162,7 @@ that the dump's owners and extensions exist here, restores in one
 transaction, and analyzes. A local dump in `pg-work/backup` restores the same
 way with `--file` and no break-glass step. Drop `*_check` databases afterwards.
 
-### Backup hardening runbook (owner decision, 2026-11-12)
+### Backup hardening runbook (decided 2026-11-12)
 
 In order; each script prints live against wanted and asks first. The
 metadata steps share these runs (`docs/amalgament-self-host.md`, "Hardening

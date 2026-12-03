@@ -1,4 +1,4 @@
-//! Do-not-contact for the connected-app tools agents call (owner decision,
+//! Do-not-contact for the connected-app tools agents call (decided
 //! B2): one CRM gate, installed once at startup, checked by session egress
 //! (through `agent_egress`'s `SendCheck`) and by chat's connectors
 //! (`cognition::api::metered_connectors::ContactChecked`) whether or not

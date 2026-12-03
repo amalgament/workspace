@@ -66,7 +66,7 @@ data call is paid from the workspace's prepaid credits at cost.
   amounts. The app's screens show the limits, a search's worst case
   (`estimate`) and each run's charge (`runs`); never a per-call or per-row
   cost.
-- The limits are fixed for phase 1 (owner decision 2026-11-20); raising them
+- The limits are fixed for phase 1 (decided 2026-11-20); raising them
   is the owner's decision. Do not add a setting without it.
 - A trimmed hold is never under one credit, so cheap calls are funded in
   batches (`EMAIL_BATCH`), never one hold per call.

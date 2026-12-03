@@ -1,7 +1,7 @@
 //! What a turn of a session nobody watches ([`ReplyDelivery::Unseen`], a
 //! routine draft) is given: a short prompt for working out of sight, the
 //! agent session's direct tools without the ones that ask the person (no
-//! code mode, owner decision 2026-11-25), and from the session's MCP servers
+//! code mode, decided 2026-11-25), and from the session's MCP servers
 //! only the internal server's `SubmitRoutineDraft`, which hands the draft
 //! back. Nothing it calls may leave the workspace, delete anything, or make
 //! or run the routine itself: nobody is there to approve such a call, and a

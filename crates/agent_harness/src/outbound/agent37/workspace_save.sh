@@ -1,6 +1,6 @@
 # Pack what a coding sandbox holds that a fresh one would not, so the
 # sandbox can be deleted while idle and rebuilt from this archive on the
-# next prompt (owner rule, 2026-12-02: a sandbox bills only while someone is
+# next prompt (rule since 2026-12-02: a sandbox bills only while someone is
 # using it).
 #
 # Packed: the repository with its .git (every branch, stash, uncommitted and

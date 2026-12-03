@@ -1,4 +1,4 @@
-//! Deletes always ask (owner decision, 2026-11-19).
+//! Deletes always ask (decided 2026-11-19).
 //!
 //! A call on Macro's own server that deletes something waits for the
 //! session owner's approval in every turn, the owner's own included, and no

@@ -1,5 +1,5 @@
 //! Outward actions with nobody present wait for the person's approval
-//! (owner decision, 2026-11-25: a routine's or worker's email, event or
+//! (decided 2026-11-25: a routine's or worker's email, event or
 //! write that reaches people is held, not refused).
 //!
 //! A routine's step or a worker run has no chat to show a card in, so its

@@ -210,7 +210,7 @@ code: an owner or admin types the login once on a workspace page.
 - A change whose body names a person to reach (`body_names_recipient`) is
   not refused by `prepare`: it is marked (`PreparedFetch::names_people`)
   and the caller holds it for its person's approval of the exact call
-  (owner decision 2026-11-25; workers do, through `PersonWriteHolds`).
+  (decided 2026-11-25; workers do, through `PersonWriteHolds`).
 
 ## Related
 

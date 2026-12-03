@@ -524,7 +524,7 @@ where
             .ok_or(UseRefusal::NotConnected);
     }
     // A principal with their own connection may still use a share they
-    // chose by name (owner decision 2026-11-20): the teammate's account can
+    // chose by name (decided 2026-11-20): the teammate's account can
     // reach what theirs cannot. Hosts that pick for them never offer it
     // ([`shared_with`] drops apps they connected).
     let shared = usable_shares(store, roles, request.principal)

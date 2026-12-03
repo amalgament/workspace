@@ -1666,7 +1666,7 @@ fn chat_offers_read_tool_result_eagerly() {
 }
 
 /// Every tool that writes to an outside app is metered as an outside action
-/// (owner decision 2026-11-10). The set is pinned: a new tool that reaches
+/// (decided 2026-11-10). The set is pinned: a new tool that reaches
 /// outside Macro and changes something lands here, and so does a provider
 /// write whose annotations forget `open_world`.
 #[test]

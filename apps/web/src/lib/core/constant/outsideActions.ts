@@ -1,7 +1,7 @@
 import { defineFlag, isFeatureEnabled } from './featureFlags';
 
 /**
- * Outside actions (owner decision 2026-11-10): a call an automation, routine
+ * Outside actions (decided 2026-11-10): a call an automation, routine
  * or agent makes to an app outside the workspace. Shown only where the
  * deployment meters them (the Amalgament build turns this on together with
  * the harness's AMALGAMENT_OUTSIDE_ACTIONS).

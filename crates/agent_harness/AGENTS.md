@@ -72,7 +72,7 @@ between the sandbox and the rest of the product.
 - `src/domain/sandbox_sweep.rs`: the port a provider implements to delete
   sandboxes whose session is gone. Only agent37 has anything to sweep.
 - `src/domain/sandbox_billing.rs`: sandbox machine time paid from the session
-  owner's prepaid credits, on the same platform holds as AI (owner decision
+  owner's prepaid credits, on the same platform holds as AI (decided
   2026-11-19). `SandboxMeter` holds a 10-minute slice before a sandbox is
   created or started (refused: not billable, no credit, platform down), the
   next slice 2 minutes before the held time runs out, and settles the whole
@@ -94,7 +94,7 @@ between the sandbox and the rest of the product.
   `/workspace/repo` and gitignored files are not checked and are lost on
   delete; `container/SYSTEM.md` keeps all work in the repository. `AGENT37_STOPPED_DISK_DELETE=false` only alerts. The port's
   implementation is `agent_harness_service::sandbox_billing`.
-- `src/outbound/agent37/workspace_archive.rs` (owner rule, 2026-12-02: a
+- `src/outbound/agent37/workspace_archive.rs` (rule since 2026-12-02: a
   sandbox bills only while someone is using it): an idle coding sandbox is
   not stopped but saved and deleted. `workspace_save.sh` packs the
   repository with its `.git`, opencode's data (`~/.local/share/opencode`,

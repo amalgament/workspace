@@ -1,6 +1,6 @@
 //! Whether a statement deletes rows, columns or tables, read from its tokens.
 //!
-//! Every delete by an agent asks a person first (owner decision,
+//! Every delete by an agent asks a person first (decided
 //! 2026-11-19), and the approval rules ask this before a statement runs. Only
 //! the statement's own words count: `DELETE`, or a bare `DROP` or `TRUNCATE`.
 //! A string literal or a quoted name that spells one (`'delete me'`,

@@ -110,4 +110,4 @@ in-call chat.
 
 - Rules: `.agents/rules/rust/architecture.md`, `.agents/rules/rust/db.md`
 
-- Routes here that reach people outside the workspace refuse every caller but a person in their own session or an internal service acting for them (`UserOrInternalAuthorization::may_reach_outside`, owner decision 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token.
+- Routes here that reach people outside the workspace refuse every caller but a person in their own session or an internal service acting for them (`UserOrInternalAuthorization::may_reach_outside`, decided 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token.

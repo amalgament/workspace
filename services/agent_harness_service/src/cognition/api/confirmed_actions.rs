@@ -10,7 +10,7 @@
 //! these and a review (`execution.reviews.create`) are the only ways a
 //! program gets an email out or an event onto a calendar.
 //!
-//! The quoted confirmation authorizes nothing (owner decision, 2026-11-25):
+//! The quoted confirmation authorizes nothing (decided 2026-11-25):
 //! it is text the model wrote. A program in an agent session gets a card for
 //! the exact call, and its rerun runs only once the person whose account
 //! sends it clicked Approve (`crate::confirmed_approvals`). A program with no

@@ -495,7 +495,7 @@ fn refuse_program_create(allowed: bool) -> Result<(), CalendarMutationApiError> 
 /// Refuse a change that reaches the event's guests (an update, an
 /// invitation, an answer, a cancellation, an accepted join request) from
 /// anything but a person in their own session or the platform acting for
-/// them (owner decision, 2026-11-25): `allowed` is
+/// them (decided 2026-11-25): `allowed` is
 /// [`macro_authorization::UserOrInternalAuthorization::may_reach_outside`].
 fn refuse_program_outward(allowed: bool) -> Result<(), CalendarMutationApiError> {
     if !allowed {

@@ -1,5 +1,5 @@
 //! Ask first: the session owner's own say before the AI changes anything
-//! (owner decision, 2026-11-20).
+//! (decided 2026-11-20).
 //!
 //! Each person chooses, for the in-workspace AI acting in a turn they
 //! prompted themselves, whether a call that changes things (creates, edits,

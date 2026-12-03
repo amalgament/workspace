@@ -11,7 +11,7 @@
 //! "Anybody else" includes nobody: a system turn (a notification or
 //! automation waking the session, `PrompterKind::System`) and a turn a bot
 //! started on nobody's behalf are held too, even in the owner's own
-//! session. Owner decision, 2026-11-18: a notification-woken turn
+//! session. Decided 2026-11-18: a notification-woken turn
 //! can carry other people's content (a pull request comment, an email), so
 //! it does not spend the owner's installation unasked. The card says so.
 //!

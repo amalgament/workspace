@@ -103,7 +103,7 @@ where
 }
 
 /// Whether members of a team may make custom connections, as the custom
-/// connections service keeps it (owner decision 2026-11-28: anyone may,
+/// connections service keeps it (decided 2026-11-28: anyone may,
 /// and admins can limit it). Object-safe (`Arc<dyn>`) so the composition root adapts that
 /// service without this crate depending on it.
 #[async_trait::async_trait]

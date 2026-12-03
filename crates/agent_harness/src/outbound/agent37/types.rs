@@ -392,7 +392,7 @@ pub struct RawAgent37Settings {
     /// `AGENT37_SWEEP_MIN_AGE_SECS`. Defaults to 600.
     pub sweep_min_age_secs: Option<String>,
     /// `AGENT37_STOPPED_DISK_DELETE`: whether the stopped-disk sweep deletes
-    /// (`true`, the default, owner decision 2026-11-19) or only alerts
+    /// (`true`, the default, decided 2026-11-19) or only alerts
     /// (`false`, the fallback).
     pub stopped_disk_delete: Option<String>,
     /// `AGENT37_POOL_RUNNING`: ready instances kept running for new coder

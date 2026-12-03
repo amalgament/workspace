@@ -239,7 +239,7 @@ tools — hexagonal, heavily feature-gated.
   subject and human-readable body are all there is to read.
 - The send and schedule routes refuse every program (`refuse_program_send`,
   `is_program_run`, 403), a routine's step included, whatever it quotes in
-  `user_confirmation` (owner decision, 2026-11-25): a program sends through a
+  `user_confirmation` (decided 2026-11-25): a program sends through a
   session review the person sends from the card, or the harness's confirmed
   send, which waits for the person's card. `SendConfirmedEmail` runs only with
   `RequestContext::person_approved`. Keep any new route that sends or
@@ -536,4 +536,4 @@ tools — hexagonal, heavily feature-gated.
 
 - Persist agent correlation with scheduled delivery and organization projection payloads, then restore it when publishing delayed activity.
 
-- Routes here that reach people outside the workspace refuse every caller but a person in their own session or an internal service acting for them (`UserOrInternalAuthorization::may_reach_outside`, owner decision 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token.
+- Routes here that reach people outside the workspace refuse every caller but a person in their own session or an internal service acting for them (`UserOrInternalAuthorization::may_reach_outside`, decided 2026-11-25): agent code, an agent's or routine's credential, a user API key or API token.

@@ -15,7 +15,7 @@
 //! request - the point is that nothing leaves before the user has seen it.
 //!
 //! The gate is the person's own approval of this exact email, checked on the
-//! server (owner decision, 2026-11-25): the tool runs only when
+//! server (decided 2026-11-25): the tool runs only when
 //! [`RequestContext::person_approved`] says the person clicked Approve on the
 //! card that showed it (the native tool gate holds every call to this tool,
 //! `agent_egress::domain::approval::sends_outward`), or approved it on the

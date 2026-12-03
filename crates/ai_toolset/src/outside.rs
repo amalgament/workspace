@@ -1,4 +1,4 @@
-//! Outside actions run by native tools (owner decision 2026-11-10): a tool
+//! Outside actions run by native tools (decided 2026-11-10): a tool
 //! that writes to an app outside the workspace (sending an email through the
 //! person's connected mailbox, changing their calendar) is admitted before it
 //! runs and charged only when it succeeds.
@@ -44,7 +44,7 @@ pub const NOT_OUTSIDE_ACTIONS: &[&str] = &[
     "Subagent",
     // AI, charged as AI.
     "GenerateImage",
-    // Imports are free however they happen (owner decision 2026-11-10).
+    // Imports are free however they happen (decided 2026-11-10).
     "ImportFromCrm",
     "ImportFromJira",
     "ImportFromLinear",

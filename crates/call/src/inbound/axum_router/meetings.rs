@@ -87,7 +87,7 @@ pub async fn invite<S: CallService, Svc: EntityAccessService, Auth: MacroAuthori
 ) -> Result<StatusCode, axum::response::Response> {
     use axum::response::IntoResponse as _;
     // An invitation emails someone outside the workspace: only a person in
-    // their own session sends it (owner decision, 2026-11-25).
+    // their own session sends it (decided 2026-11-25).
     if !actor.authorization.may_reach_outside(&headers) {
         return Err((
             axum::http::StatusCode::FORBIDDEN,
