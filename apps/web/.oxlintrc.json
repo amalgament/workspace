@@ -6,9 +6,7 @@
   //
   // typescript/no-floating-promises needs type information, so run oxlint with
   // `--type-aware` and oxlint-tsgolint (lint:oxlint does). Without it the rule
-  // is skipped silently. `typeAware` is a CLI flag rather than
-  // `options.typeAware` because `just check` also lints apps/marketing with
-  // this config, and tsgolint rejects its tsconfig.
+  // is skipped silently.
   "plugins": ["promise", "typescript"],
   "categories": {
     "correctness": "off"

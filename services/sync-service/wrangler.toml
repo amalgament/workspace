@@ -181,7 +181,9 @@ id = "50a128e2f8aa4357938fdb0ed0d629c5"
 # the workspace origin. No OTEL endpoint: trace export stays off.
 [env.amalgament]
 name = "amalgament-sync"
-workers_dev = true
+# Reached only at its own domain; the workers.dev address is off.
+workers_dev = false
+routes = [{ pattern = "sync.amalgament.com", custom_domain = true }]
 
 [env.amalgament.vars]
 INTERNAL_API_SECRET_KEY = "SYNC_SERVICE_KEY"

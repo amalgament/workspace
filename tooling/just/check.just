@@ -31,7 +31,7 @@ check *ARGS:
     rs=$(grep -E '^(crates|services|tooling)/.*\.rs$' <<<"$changed" || true)
     manifests=$(grep -E '(^|/)Cargo\.toml$' <<<"$changed" || true)
     # Match the SDK and collaboration Biome configs: preserve generator output verbatim.
-    js=$(grep -E '^(apps/(web|marketing)|packages|services/(analytics-proxy|ai-editing-worker|lexical-service|websocket-service))/.*\.(ts|tsx)$' <<<"$changed" | grep -Ev '^packages/(sdk/generated|collaboration/src/sync-service/generated)/' || true)
+    js=$(grep -E '^(apps/web|packages|services/(analytics-proxy|ai-editing-worker|lexical-service|websocket-service))/.*\.(ts|tsx)$' <<<"$changed" | grep -Ev '^packages/(sdk/generated|collaboration/src/sync-service/generated)/' || true)
     sg=$(grep -E '^(apps|crates|packages|services|tooling)/.*\.(rs|ts|tsx|plist)$' <<<"$changed" || true)
 
     fail=0
@@ -76,8 +76,7 @@ check *ARGS:
             || { echo "   fix: (\cd packages/sdk && bun run format && bun run lint), then re-check"; fail=1; }
         fi
       fi
-      # Only apps/web is linted --type-aware: tsgolint rejects apps/marketing's
-      # tsconfig.
+      # Only apps/web is linted --type-aware.
       ox_web_paths=()
       ox_other_paths=()
       while IFS= read -r f; do
@@ -134,9 +133,8 @@ check *ARGS:
 #   just pr-privacy                                  commits since origin/main
 #   PR_TITLE="fix(x): ..." just pr-privacy body.md   plus the PR title and body
 #
-# The same script CI's PR Privacy Check runs; the rule is the Privacy section
-# of .agents/skills/git/SKILL.md.
+# Flags personal or support details before a branch is pushed.
 # Scan branch commits (and a PR title and body) for personal or support details.
 pr-privacy BODY="":
     @cd {{ justfile_directory() }} && PR_BODY_FILE="{{ BODY }}" \
-      bash tooling/xtask/crates/xtask_workflows/src/workflows/scripts/pr_privacy_check.sh
+      bash tooling/scripts/pr_privacy_check.sh

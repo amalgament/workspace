@@ -1,7 +1,6 @@
 # Cargo aliases for the repository Rust workspace.
 #
 # `cargo x <subcommand>` runs xtask from anywhere in the repository:
-#   cargo x workflows [--check]      # regenerate / verify .github/workflows
 #   cargo x deps [--check]           # regenerate / verify workspace-hack + dep closures
 #   cargo x nextest-filter <file> <base-revision> # affected packages for changed files
 #   cargo x doppler-bins <file>      # Doppler config-validation bins affected by changed files

@@ -69,7 +69,6 @@
 	"workspaces": {
 		"packages": [
 			"apps/web",
-			"apps/marketing",
 			"packages/observability",
 			"packages/code-mode-sdk",
 			"packages/sdk-mcp",

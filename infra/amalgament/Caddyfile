@@ -17,6 +17,22 @@
 {$AMALGAMENT_SITE:console.amalgament.com} {
 	encode zstd gzip
 
+	# Browser hardening on every response. The page may be framed only by
+	# itself and the platform; no full CSP yet (the app loads from several
+	# origins), so frame-ancestors is the one directive set.
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'self' https://account.amalgament.com"
+		-Server
+	}
+
+	# The web build's source maps carry the original source; they are never
+	# served from the public site.
+	@source_maps path /app/*.map
+	rewrite @source_maps /__blocked
+
 	# Access log for the console 5xx alert (monitor/host-alerts.sh http5xx):
 	# method, status, duration and a route group only. The route keeps the
 	# first path segment, or /agent-harness/code-executions for those
@@ -258,6 +274,11 @@
 		try_files {path} /index.html
 		file_server
 	}
+
+	# Anything no route above serves is a plain 404, not an empty 200.
+	handle {
+		respond 404
+	}
 }
 
 # FusionAuth's browser-facing OAuth pages, for the Google and GitHub connect
@@ -265,6 +286,12 @@
 # are public: the admin UI and /api stay on the internal network.
 {$AMALGAMENT_AUTH_SITE:login.amalgament.com} {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
 	# FusionAuth does not read the services' internal headers; they are
 	# removed here too so no public site ever forwards one.
 	request_header -x-internal-auth-key

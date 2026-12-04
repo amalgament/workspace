@@ -46,7 +46,7 @@ locally only against a Postgres dedicated to one checkout; every database create
 on that server afterwards gets the schema too.
 
 Set `max_locks_per_transaction = 8192` on that dedicated server, as in
-[CI’s PostgreSQL setup](../../tooling/xtask/crates/xtask_workflows/src/workflows/scripts/configure_postgres.sh),
+CI’s PostgreSQL setup,
 and restart PostgreSQL before testing; replacing a pre-migrated schema can exceed
 the default lock capacity.
 

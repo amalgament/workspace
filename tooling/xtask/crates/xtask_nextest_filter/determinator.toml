@@ -11,7 +11,6 @@ mark-changed = [
   "seed_cli",
   "xtask_graphql_schema_compat",
   "xtask_local",
-  "xtask_workflows",
 ]
 
 # Compiled into code_mode_assets by its build script (and the flake's

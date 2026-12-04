@@ -32,4 +32,4 @@ while IFS=$'\t' read -r name sid; do
     --query SecretString --output text | tr -d '\n' | npx wrangler secret put "$name" --env amalgament
 done <<<"$SECRETS"
 
-echo "deployed: amalgament-sync (its workers.dev address is in the wrangler output above)"
+echo "deployed: https://sync.amalgament.com"
